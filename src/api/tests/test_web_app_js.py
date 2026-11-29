@@ -1,17 +1,14 @@
 import json
-import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
-NODE = shutil.which("node")
+from tests.node_harness import APP_JS, NODE, needs_node, run_node
 
 
 @pytest.mark.technical
-@pytest.mark.skipif(NODE is None, reason="Node.js is required to exercise the browser JavaScript")
+@needs_node
 def test_app_date_and_retry_after_helpers_keep_their_behavior():
-    app_js = Path(__file__).resolve().parents[1] / "web" / "app.js"
     script = """
 const fs = require('fs');
 const vm = require('vm');
@@ -56,7 +53,7 @@ vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
 """
 
     completed = subprocess.run(
-        [NODE, "-e", script, str(app_js)],
+        [NODE, "-e", script, str(APP_JS)],
         check=True,
         capture_output=True,
         text=True,
@@ -68,3 +65,212 @@ vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
         "slot": "10:00–11:30",
         "retryAfter": 30,
     }
+
+
+@pytest.mark.technical
+@needs_node
+def test_show_error_409_renders_server_message_and_details():
+    result = run_node(
+        """
+(async () => {
+  const payload = {
+    error: {
+      code: 'ROOM_BUSY',
+      message: 'Кімната зайнята',
+      details: [{ field: 'starts_at', message: 'Перетин із іншою грою' }]
+    }
+  };
+  const { app } = load({ fetch: async () => jsonResponse(409, payload) });
+  const container = makeElement('div');
+  try {
+    await app.api('PATCH', '/games/game_1', {});
+  } catch (err) {
+    app.showError(err, container);
+  }
+  console.log(JSON.stringify({
+    display: container.style.display,
+    messageText: container.children[0].textContent,
+    listClass: container.children[1].className,
+    detailText: container.children[1].children[0].children[0].textContent
+  }));
+})();
+"""
+    )
+
+    assert result["display"] == "block"
+    assert result["messageText"] == "Кімната зайнята"
+    assert result["listClass"] == "error-details"
+    assert result["detailText"] == "starts_at: Перетин із іншою грою"
+
+
+@pytest.mark.technical
+@needs_node
+@pytest.mark.parametrize(
+    "status, retry_after, expected",
+    [
+        (429, "45", "Забагато невдалих спроб входу. Спробуйте через 45 с"),
+        (429, None, "Забагато невдалих спроб входу. Спробуйте пізніше"),
+        (503, "12", "Сервіс тимчасово недоступний. Спробуйте через 12 с"),
+        (503, None, "Сервіс тимчасово недоступний. Спробуйте пізніше"),
+    ],
+)
+def test_show_error_429_and_503_with_and_without_retry_after(status, retry_after, expected):
+    result = run_node(
+        """
+(async () => {
+  const status = Number(process.argv[2]);
+  const retryAfter = process.argv[3];
+  const headers = retryAfter ? { 'Retry-After': retryAfter } : {};
+  const { app } = load({
+    fetch: async () => jsonResponse(status, { error: { code: 'ERR', message: 'raw' } }, headers)
+  });
+  const container = makeElement('div');
+  try {
+    await app.api('GET', '/games');
+  } catch (err) {
+    app.showError(err, container);
+  }
+  console.log(JSON.stringify({
+    display: container.style.display,
+    text: container.children[0].textContent
+  }));
+})();
+""",
+        str(status),
+        retry_after or "",
+    )
+
+    assert result["display"] == "block"
+    assert result["text"] == expected
+
+
+@pytest.mark.technical
+@needs_node
+def test_show_error_timeout_via_abortable_fetch():
+    result = run_node(
+        """
+(async () => {
+  const { app } = load({ fetch: (url, opts) => abortable(opts) });
+  app.API_TIMEOUT_MS = 20;
+  const container = makeElement('div');
+  let caughtCode = null;
+  try {
+    await app.api('GET', '/games');
+  } catch (err) {
+    caughtCode = err.code;
+    app.showError(err, container);
+  }
+  console.log(JSON.stringify({
+    caughtCode,
+    display: container.style.display,
+    text: container.children[0].textContent
+  }));
+})();
+"""
+    )
+
+    assert result["caughtCode"] == "TIMEOUT"
+    assert result["display"] == "block"
+    assert result["text"] == "Сервер не відповів вчасно. Спробуйте пізніше"
+
+
+@pytest.mark.technical
+@needs_node
+def test_show_error_network_error_is_distinct_from_timeout():
+    result = run_node(
+        """
+(async () => {
+  const { app } = load({
+    fetch: async () => { throw new Error('ECONNREFUSED'); }
+  });
+  const container = makeElement('div');
+  let caughtCode = null;
+  try {
+    await app.api('GET', '/games');
+  } catch (err) {
+    caughtCode = err.code;
+    app.showError(err, container);
+  }
+  console.log(JSON.stringify({
+    caughtCode,
+    display: container.style.display,
+    text: container.children[0].textContent
+  }));
+})();
+"""
+    )
+
+    assert result["caughtCode"] == "NETWORK_ERROR"
+    assert result["display"] == "block"
+    assert result["text"] == "Не вдалося з'єднатися із сервером. Перевірте підключення до інтернету"
+    assert "TIMEOUT" not in result["text"]
+
+
+@pytest.mark.technical
+@needs_node
+@pytest.mark.parametrize("has_session", [True, False])
+def test_api_401_redirects_and_clears_session_only_when_session_exists(has_session):
+    result = run_node(
+        """
+(async () => {
+  const hasSession = process.argv[2] === 'true';
+  const { app, context } = load({
+    window: { location: { pathname: '/app/create-game.html', search: '?id=game_1', href: '' } },
+    fetch: async () => jsonResponse(401, { error: { code: 'UNAUTHORIZED', message: 'Недійсний токен' } })
+  });
+  if (hasSession) {
+    context.localStorage.setItem('access_token', 'tok-123');
+    context.localStorage.setItem('user_role', 'master');
+    context.sessionStorage.setItem('user_me', '{"id":"user_1"}');
+  }
+  const res = await outcome(app.api('GET', '/games/game_1'));
+  console.log(JSON.stringify({
+    res,
+    href: context.window.location.href,
+    token: context.localStorage.getItem('access_token'),
+    role: context.localStorage.getItem('user_role'),
+    userMe: context.sessionStorage.getItem('user_me')
+  }));
+})();
+""",
+        "true" if has_session else "false",
+    )
+
+    assert result["res"]["error"]["status"] == 401
+    if has_session:
+        assert result["href"] == "login.html?next=create-game.html%3Fid%3Dgame_1"
+        assert result["token"] is None
+        assert result["role"] is None
+        assert result["userMe"] is None
+    else:
+        assert result["href"] == ""
+
+
+@pytest.mark.technical
+@needs_node
+def test_show_error_null_hides_and_clears_container():
+    result = run_node(
+        """
+(() => {
+  const { app } = load({});
+  const container = makeElement('div');
+  app.showError(new Error('Тимчасова помилка'), container);
+  const shownDisplay = container.style.display;
+  const shownChildren = container.children.length;
+  app.showError(null, container);
+  console.log(JSON.stringify({
+    shownDisplay,
+    shownChildren,
+    hiddenDisplay: container.style.display,
+    hiddenChildren: container.children.length,
+    firstChild: container.firstChild
+  }));
+})();
+"""
+    )
+
+    assert result["shownDisplay"] == "block"
+    assert result["shownChildren"] == 1
+    assert result["hiddenDisplay"] == "none"
+    assert result["hiddenChildren"] == 0
+    assert result["firstChild"] is None

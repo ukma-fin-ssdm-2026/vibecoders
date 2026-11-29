@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
+- Node.js-тести для `app.js` (U4): `App.showError` для 409 (з `details`), 429 і 503 (з `Retry-After` і без нього), `TIMEOUT`, `NETWORK_ERROR`, 401-редирект за наявної сесії та очищення контейнера (`test_web_app_js.py`, спільний харнес `node_harness.py`); перевірка посилань та PATCH-режиму в `create-game.html` (`test_web.py`).
 - Тести опису помилок, 401-редиректу, оптимістичного лічильника місць та обмеження списку гравців за ролями (`test_web.py`).
 - Тести розмітки, прав доступу, валідації та оновлення календаря для редагування гри в інтерфейсі (FR-002) у `test_web.py`.
 - Reliability tests for R-08, R-09, R-12, R-13, R-14 and R-15: `test_reliability_sync_handlers.py`, `test_reliability_login_lockout.py`, `test_reliability_frontend.py`, `test_reliability_game_queries.py`, `test_reliability_cache.py`.

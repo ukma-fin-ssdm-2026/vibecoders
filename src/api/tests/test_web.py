@@ -125,6 +125,19 @@ def test_web_create_game_html_edit_mode_markup(client):
 
 
 @pytest.mark.requirement("FR-002")
+def test_web_create_game_html_edit_mode_links_and_patch(client):
+    response = client.get("/app/create-game.html")
+    assert response.status_code == 200
+    html = response.text
+    assert 'id="forbidden-back-link"' in html
+    assert 'id="not-found-message"' in html
+    assert 'id="nav-back-link"' in html
+    assert 'id="create-game-section"' in html
+    assert "App.api('PATCH'" in html
+    assert "currentGame.master_id" in html
+
+
+@pytest.mark.requirement("FR-002")
 def test_web_game_html_edit_button_markup(client):
     response = client.get("/app/game.html")
     assert response.status_code == 200
