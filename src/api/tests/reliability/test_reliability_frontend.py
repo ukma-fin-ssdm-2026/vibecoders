@@ -6,84 +6,10 @@
 
 # fmt: off
 import json
-import shutil
-import subprocess
-from pathlib import Path
 
 import pytest
 
-NODE = shutil.which("node")
-APP_JS = Path(__file__).resolve().parents[2] / "web" / "app.js"
-
-HARNESS = """
-const fs = require('fs');
-const vm = require('vm');
-
-function makeStorage() {
-  const data = {};
-  return {
-    getItem: (key) => (key in data ? data[key] : null),
-    setItem: (key, value) => { data[key] = String(value); },
-    removeItem: (key) => { delete data[key]; }
-  };
-}
-
-const activeTimers = new Set();
-const logged = [];
-
-function load(overrides) {
-  const context = Object.assign({
-    window: { location: { pathname: '/app/games.html', href: '' } },
-    localStorage: makeStorage(),
-    sessionStorage: makeStorage(),
-    AbortController,
-    setTimeout: (fn, ms) => { const id = setTimeout(fn, ms); activeTimers.add(id); return id; },
-    clearTimeout: (id) => { activeTimers.delete(id); clearTimeout(id); },
-    console: { error: (...args) => logged.push(args.join(' ')) }
-  }, overrides);
-  vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
-  return { app: context.window.App, context };
-}
-
-function jsonResponse(status, payload) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    statusText: 'stub',
-    headers: { get: (name) => (name === 'content-type' ? 'application/json' : null) },
-    json: async () => payload,
-    text: async () => JSON.stringify(payload)
-  };
-}
-
-function abortable(opts) {
-  return new Promise((resolve, reject) => {
-    opts.signal.addEventListener('abort', () => reject(new Error('aborted')));
-  });
-}
-
-async function outcome(promise) {
-  try {
-    return { value: await promise };
-  } catch (error) {
-    return { error: { code: error.code, status: error.status, message: error.message } };
-  }
-}
-"""
-
-
-def run_node(body, *args):
-    completed = subprocess.run(
-        [NODE, "-e", HARNESS + body, str(APP_JS), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    return json.loads(completed.stdout)
-
-
-needs_node = pytest.mark.skipif(NODE is None, reason="Node.js is required to exercise the browser JavaScript")
+from tests.node_harness import needs_node, run_node
 
 
 @pytest.mark.technical
