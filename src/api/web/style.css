@@ -953,20 +953,95 @@ button:disabled {
 
 /* Керування грою та форма створення гри */
 .field-hint {
-  font-size: 0.8rem;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--color-text-muted);
-  margin-top: 0.2rem;
+  margin-top: 4px;
+}
+
+.game-detail-layout {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.game-detail-card h2,
+.game-sidebar-card h3 {
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+}
+
+.game-when-where {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  background-color: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-4);
+}
+
+.when-where-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.when-where-label {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--color-text-muted);
+}
+
+.when-where-value {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.sidebar-counter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.sidebar-counter-header h3 {
+  margin: 0;
+}
+
+.enrolled-status {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-success);
+  margin-bottom: var(--space-2);
 }
 
 .manage-card {
-  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.manage-card h2 {
+  margin: 0;
+}
+
+.manage-header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .manage-counter {
-  font-size: 1rem;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--color-text-muted);
-  margin-top: 0.25rem;
-  margin-bottom: 0.75rem;
 }
 
 .manage-players-table {
@@ -976,24 +1051,100 @@ button:disabled {
 
 .manage-players-table th,
 .manage-players-table td {
-  padding: 0.65rem 0.75rem;
+  padding: 14px 16px;
   text-align: left;
   border-bottom: 1px solid var(--color-border);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .manage-players-table th {
-  background-color: #f8f9fa;
-  font-size: 0.9rem;
-}
-
-.manage-players-table td {
-  font-size: 0.95rem;
+  background-color: var(--color-bg);
+  font-weight: 600;
 }
 
 .manage-danger-zone {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  background-color: var(--color-danger-light);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-4) var(--space-6);
+}
+
+.manage-danger-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--color-danger);
+  margin-bottom: 2px;
+}
+
+.manage-danger-desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-danger);
+}
+
+@media (max-width: 768px) {
+  .game-detail-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .game-when-where {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  .manage-players-table,
+  .manage-players-table thead,
+  .manage-players-table tbody,
+  .manage-players-table tr,
+  .manage-players-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .manage-players-table thead {
+    display: none;
+  }
+
+  .manage-players-table tr {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .manage-players-table tr:last-child {
+    border-bottom: none;
+  }
+
+  .manage-players-table td {
+    border-bottom: none;
+    padding: 2px 0;
+  }
+
+  .manage-players-table td:first-child {
+    font-weight: 600;
+  }
+
+  .manage-players-table td:nth-child(2) {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    margin-bottom: var(--space-2);
+  }
+
+  .manage-danger-zone {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-4);
+  }
+
+  .manage-danger-zone .btn {
+    width: 100%;
+  }
 }
 
 /* Поля дати й часу */
