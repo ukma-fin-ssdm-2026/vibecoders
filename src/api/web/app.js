@@ -6,16 +6,19 @@
   var App = {
     API_TIMEOUT_MS: 15000,
 
+    ROLE_LABELS: {
+      player: 'Гравець',
+      master: 'Майстер',
+      owner: 'Власник'
+    },
+
     NAV: [
       { label: 'Ігри', href: 'games.html', roles: [] },
-      { label: 'Календар', href: 'calendar.html', roles: ['player', 'master', 'owner'] },
+      { label: 'Календар кімнат', href: 'calendar.html', roles: ['player', 'master', 'owner'] },
       { label: 'Створити гру', href: 'create-game.html', roles: ['master', 'owner'] },
       { label: 'Сповіщення', href: 'notifications.html', roles: ['player', 'master', 'owner'] },
       { label: 'Профіль', href: 'profile.html', roles: ['player', 'master', 'owner'] },
-      { label: 'Адміністрування', href: 'admin.html', roles: ['owner'] },
-      { label: 'Вхід', href: 'login.html', roles: ['guest'] },
-      { label: 'Реєстрація', href: 'register.html', roles: ['guest'] },
-      { label: 'Вийти', action: 'logout', roles: ['player', 'master', 'owner'] }
+      { label: 'Адміністрування', href: 'admin.html', roles: ['owner'] }
     ],
 
     getSession: function () {
@@ -74,6 +77,12 @@
           try {
             sessionStorage.setItem('user_me', JSON.stringify(user));
           } catch (e) {}
+          if (typeof document !== 'undefined' && document.getElementById) {
+            var nameEl = document.getElementById('header-user-name');
+            if (nameEl) {
+              nameEl.textContent = user.name || '';
+            }
+          }
           return user;
         }
         return null;
@@ -356,33 +365,65 @@
         if (!isVisible) continue;
 
         var li = App.el('li', { className: 'nav-item' });
+        var linkClasses = 'nav-link';
+        if (
+          item.href === currentPage ||
+          (currentPage === 'game.html' && item.href === 'games.html')
+        ) {
+          linkClasses += ' active';
+        }
+        var a = App.el('a', {
+          href: item.href,
+          className: linkClasses
+        }, item.label);
+        li.appendChild(a);
+        ul.appendChild(li);
+      }
 
-        if (item.action === 'logout') {
-          var btn = App.el('button', {
+      navElem.appendChild(ul);
+
+      if (navElem.parentNode) {
+        var existingUserArea = document.getElementById('header-user');
+        if (existingUserArea && existingUserArea.parentNode) {
+          existingUserArea.parentNode.removeChild(existingUserArea);
+        }
+
+        var userArea = App.el('div', { id: 'header-user', className: 'header-user' });
+        if (isGuest) {
+          var loginClasses = 'nav-link' + (currentPage === 'login.html' ? ' active' : '');
+          var registerClasses = 'nav-link' + (currentPage === 'register.html' ? ' active' : '');
+          userArea.appendChild(App.el('a', { href: 'login.html', className: loginClasses }, 'Увійти'));
+          userArea.appendChild(App.el('a', { href: 'register.html', className: registerClasses }, 'Зареєструватися'));
+        } else {
+          var cachedName = '';
+          try {
+            var cachedMe = sessionStorage.getItem('user_me');
+            if (cachedMe) {
+              var parsedMe = JSON.parse(cachedMe);
+              cachedName = (parsedMe && parsedMe.name) || '';
+            }
+          } catch (e) {}
+
+          var roleLabel = App.ROLE_LABELS[currentRole] || currentRole || '';
+          var identity = App.el('div', { className: 'header-user-identity' }, [
+            App.el('span', { id: 'header-user-name', className: 'header-user-name' }, cachedName),
+            App.el('span', { className: 'header-role-badge' }, roleLabel)
+          ]);
+          userArea.appendChild(identity);
+
+          var logoutBtn = App.el('button', {
             type: 'button',
             className: 'nav-link nav-btn-logout',
             onclick: function () {
               App.clearSession();
               window.location.href = 'index.html';
             }
-          }, item.label);
-          li.appendChild(btn);
-        } else {
-          var linkClasses = 'nav-link';
-          if (item.href === currentPage || (currentPage === 'index.html' && item.href === 'index.html')) {
-            linkClasses += ' active';
-          }
-          var a = App.el('a', {
-            href: item.href,
-            className: linkClasses
-          }, item.label);
-          li.appendChild(a);
+          }, 'Вийти');
+          userArea.appendChild(logoutBtn);
         }
 
-        ul.appendChild(li);
+        navElem.parentNode.appendChild(userArea);
       }
-
-      navElem.appendChild(ul);
     }
   };
 
