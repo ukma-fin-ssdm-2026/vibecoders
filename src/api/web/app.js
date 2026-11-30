@@ -134,6 +134,27 @@
       return startStr + '–' + endStr;
     },
 
+    formatShortDate: function (isoString, includeYear) {
+      if (!isoString) return '';
+      var date = new Date(isoString);
+      if (Number.isNaN(date.getTime())) return String(isoString);
+      var weekdays = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      var months = [
+        'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня',
+        'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'
+      ];
+      var base = weekdays[date.getDay()] + ', ' + date.getDate() + ' ' + months[date.getMonth()];
+      return includeYear ? base + ' ' + date.getFullYear() : base;
+    },
+
+    pluralizeGames: function (count) {
+      var mod10 = count % 10;
+      var mod100 = count % 100;
+      if (mod10 === 1 && mod100 !== 11) return count + ' гра';
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return count + ' ігри';
+      return count + ' ігор';
+    },
+
     el: function (tag, attrs, children) {
       var elem = document.createElement(tag);
       if (attrs) {
