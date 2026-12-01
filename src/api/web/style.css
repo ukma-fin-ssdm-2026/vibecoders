@@ -601,11 +601,13 @@ button:disabled {
   pointer-events: none;
 }
 
+.btn-group,
 .auth-actions,
-.auth-buttons {
+.auth-buttons,
+.form-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .auth-switch {
@@ -1494,10 +1496,16 @@ input[type="datetime-local"].error {
     grid-template-columns: 1fr !important;
   }
 
+  .btn-group,
+  .auth-actions,
+  .auth-buttons,
   .form-actions {
     flex-direction: column;
   }
 
+  .btn-group .btn,
+  .auth-actions .btn,
+  .auth-buttons .btn,
   .form-actions .btn {
     width: 100%;
     text-align: center;
