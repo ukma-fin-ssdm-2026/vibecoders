@@ -274,3 +274,46 @@ def test_show_error_null_hides_and_clears_container():
     assert result["hiddenDisplay"] == "none"
     assert result["hiddenChildren"] == 0
     assert result["firstChild"] is None
+
+
+@pytest.mark.technical
+@needs_node
+def test_calendar_room_filter_by_room_id():
+    calendar_html = APP_JS.parent / "calendar.html"
+    script = """
+const fs = require('fs');
+const vm = require('vm');
+
+const html = fs.readFileSync(process.argv[1], 'utf8');
+const match = html.match(/function filterCalendarRooms\\(rooms, selectedRoomId\\) \\{[\\s\\S]*?\\n      \\}/);
+if (!match) {
+  throw new Error('filterCalendarRooms not found in calendar.html');
+}
+const context = {};
+vm.runInNewContext(match[0], context);
+
+const rooms = [
+  { room_id: 'room_1', name: 'Зала «Дракон»' },
+  { room_id: 'room_2', name: 'Зала «Лабіринт»' },
+  { room_id: 'room_3', name: 'Кімната «Таверна»' }
+];
+
+console.log(JSON.stringify({
+  all: context.filterCalendarRooms(rooms, '').map((r) => r.room_id),
+  single: context.filterCalendarRooms(rooms, 'room_2').map((r) => r.room_id),
+  missing: context.filterCalendarRooms(rooms, 'room_missing')
+}));
+"""
+
+    completed = subprocess.run(
+        [NODE, "-e", script, str(calendar_html)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert json.loads(completed.stdout) == {
+        "all": ["room_1", "room_2", "room_3"],
+        "single": ["room_2"],
+        "missing": [],
+    }
