@@ -1446,3 +1446,551 @@ input[type="datetime-local"].error {
   border-radius: 50%;
   object-fit: cover;
 }
+
+/* ============================================================
+   CREATE-GAME FORM: 2-column layout
+   ============================================================ */
+.create-game-layout {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.create-game-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sidebar-info-card,
+.sidebar-hint-card {
+  padding: var(--space-6);
+}
+
+.sidebar-hint-card h3 {
+  color: var(--color-success);
+  margin-bottom: var(--space-3);
+}
+
+.sidebar-hint-link {
+  color: var(--color-success);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.sidebar-hint-link:hover {
+  text-decoration: underline;
+}
+
+.sidebar-meta-block {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  line-height: 20px;
+}
+
+@media (max-width: 768px) {
+  .create-game-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .form-row-2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .form-actions {
+    flex-direction: column;
+  }
+
+  .form-actions .btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+/* ============================================================
+   CALENDAR v2: Page-level controls
+   ============================================================ */
+.calendar-page-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+}
+
+.calendar-date-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.calendar-date-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 20px;
+  cursor: pointer;
+  transition: background var(--transition-speed), border-color var(--transition-speed);
+}
+
+.calendar-date-nav-btn:hover {
+  background: var(--color-bg);
+  border-color: var(--color-border-strong);
+}
+
+.calendar-date-display {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.calendar-room-filter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+}
+
+.calendar-room-filter {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* Weekday strip */
+.calendar-weekstrip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  margin-bottom: var(--space-6);
+}
+
+.calendar-day-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background var(--transition-speed), color var(--transition-speed);
+}
+
+.calendar-day-btn:hover {
+  background: var(--color-bg);
+  border-color: var(--color-border-strong);
+}
+
+.calendar-day-btn.active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+
+.calendar-day-name {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+  opacity: 0.75;
+}
+
+.calendar-day-btn.active .calendar-day-name {
+  opacity: 1;
+}
+
+.calendar-day-num {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Day meta (mobile summary) */
+.calendar-day-meta {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-4);
+}
+
+/* ---- Desktop table layout ---- */
+.cal-desktop-view {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-surface);
+  margin-bottom: var(--space-6);
+}
+
+.cal-table-wrap {
+  width: 100%;
+}
+
+.cal-table-header {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.cal-table-header-cell {
+  padding: 12px 16px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.cal-room-capacity {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.cal-table-body {
+  display: flex;
+  position: relative;
+}
+
+.cal-table-time-col {
+  flex: 0 0 72px;
+  min-width: 72px;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.cal-table-time-cells {
+  position: relative;
+}
+
+.cal-hour-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 17px;
+  transform: translateY(-50%);
+}
+
+.cal-table-room-col {
+  flex: 1;
+  border-right: 1px solid var(--color-border-strong);
+  min-width: 0;
+}
+
+.cal-table-room-col:last-child {
+  border-right: none;
+}
+
+.cal-table-room-timeline {
+  position: relative;
+  overflow: hidden;
+}
+
+.cal-hour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Booking slot on desktop */
+.cal-slot {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  background: var(--color-slot-bg);
+  border: 1px solid var(--color-slot-border);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  color: var(--color-accent);
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.3;
+  z-index: 1;
+  cursor: pointer;
+  transition: background var(--transition-speed);
+}
+
+.cal-slot:hover {
+  background: #f0d5c8;
+}
+
+.cal-slot-time {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--color-accent);
+  display: block;
+}
+
+.cal-slot-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.cal-slot-meta {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-block {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 6px, #e5e7eb 6px, #e5e7eb 12px);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-control);
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  z-index: 1;
+}
+
+.cal-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--color-danger);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ---- Mobile cards layout ---- */
+.cal-mobile-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: var(--space-6);
+}
+
+.cal-mobile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-mobile-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-mobile-room-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.cal-mobile-capacity {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.cal-mobile-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--color-slot-bg);
+  border: 1px solid var(--color-slot-border);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  color: var(--color-text);
+  transition: background var(--transition-speed);
+}
+
+.cal-mobile-slot:hover {
+  background: #f0d5c8;
+}
+
+.cal-mobile-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: #f3f4f6;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+}
+
+.cal-mobile-free {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.cal-mobile-club-hours {
+  padding: 16px;
+  background: var(--color-danger-light);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-card);
+  color: var(--color-danger);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+/* Calendar legend */
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.calendar-legend-slot {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+/* Hide desktop grid on mobile, show mobile cards; hide mobile cards on desktop */
+@media (max-width: 768px) {
+  .calendar-page-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .calendar-date-nav {
+    justify-content: space-between;
+  }
+
+  .calendar-date-display {
+    font-size: 18px;
+  }
+
+  .calendar-room-filter-wrap {
+    min-width: unset;
+  }
+
+  .calendar-weekstrip {
+    gap: 4px;
+  }
+
+  .calendar-day-btn {
+    padding: 8px 2px;
+  }
+
+  .calendar-day-num {
+    font-size: 16px;
+  }
+}
+
+/* ---- index.html: hero ---- */
+.index-hero {
+  margin-bottom: var(--space-6);
+}
+
+.index-hero h1 {
+  margin-bottom: var(--space-3);
+}
+
+.index-hero .description {
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-4);
+}
+
+.index-cta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Auth pages: narrow centered card */
+.auth-centered {
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+/* Demo accounts styling */
+.demo-accounts {
+  margin-top: var(--space-4);
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.demo-accounts summary {
+  cursor: pointer;
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.demo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: var(--space-3);
+}
+
+.demo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.demo-info {
+  font-size: 13px;
+}
+
+.page-hero-actions {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 768px) {
+  .page-hero-actions {
+    width: 100%;
+  }
+
+  .page-hero-actions .btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .calendar-legend {
+    display: none;
+  }
+}
