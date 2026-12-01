@@ -1192,10 +1192,7 @@ input[type="datetime-local"].error {
 }
 
 .calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--calendar-cols, 3), minmax(0, 1fr));
-  gap: 1rem;
-  align-items: start;
+  width: 100%;
 }
 
 .calendar-room {
@@ -1309,15 +1306,7 @@ input[type="datetime-local"].error {
   color: var(--color-primary);
 }
 
-@media (max-width: 800px) {
-  .calendar-grid {
-    grid-template-columns: 1fr;
-  }
 
-  .calendar-timeline {
-    height: 560px;
-  }
-}
 
 /* Адміністрування: кімнати, користувачі, статуси */
 .admin-section {
@@ -1639,19 +1628,24 @@ input[type="datetime-local"].error {
 
 /* ---- Desktop table layout ---- */
 .cal-desktop-view {
+  display: block;
+  width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--color-surface);
   margin-bottom: var(--space-6);
 }
 
 .cal-table-wrap {
   width: 100%;
+  min-width: 100%;
 }
 
 .cal-table-header {
   display: flex;
+  width: 100%;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
 }
@@ -1673,6 +1667,7 @@ input[type="datetime-local"].error {
 
 .cal-table-body {
   display: flex;
+  width: 100%;
   position: relative;
 }
 
@@ -1699,9 +1694,14 @@ input[type="datetime-local"].error {
 }
 
 .cal-table-room-col {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 150px;
   border-right: 1px solid var(--color-border-strong);
-  min-width: 0;
+}
+
+.cal-table-header-cell strong {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .cal-table-room-col:last-child {
