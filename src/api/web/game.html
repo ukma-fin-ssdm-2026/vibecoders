@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Деталі гри — NRI Club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,73 +20,95 @@
   <main class="main-content">
     <div class="container">
       <div class="page-nav">
-        <a href="games.html" class="nav-back">&larr; До списку ігор</a>
+        <a href="games.html" class="nav-back">&larr; Усі ігри</a>
+      </div>
+
+      <!-- Заголовок гри -->
+      <div id="game-hero" class="page-hero" style="display: none;">
+        <div class="page-hero-text">
+          <p id="game-system" class="eyebrow"></p>
+          <h1 id="game-title">Завантаження…</h1>
+          <p id="game-master" class="page-subtitle" style="display: none;"></p>
+        </div>
+        <a id="edit-game-btn" href="#" class="btn btn-secondary" style="display: none;">Редагувати</a>
       </div>
 
       <!-- Повідомлення про помилки та успіх -->
       <div id="error-message" class="alert alert-error" style="display: none;" role="alert"></div>
       <div id="status-message" class="alert alert-success" style="display: none;" role="status"></div>
+      <div id="enrolled-alert" class="alert alert-success" style="display: none;" role="status">Ви записані на цю гру. До зустрічі за столом!</div>
 
-      <!-- Картка деталей гри -->
-      <article id="game-details" class="card game-detail-card" style="display: none;">
-        <div class="game-header-row" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
-          <h1 id="game-title" style="margin-top: 0;">Завантаження…</h1>
-          <a id="edit-game-btn" href="#" class="btn btn-secondary btn-sm" style="display: none; white-space: nowrap;">Редагувати</a>
-        </div>
+      <!-- Основна двоколонкова сітка деталей гри -->
+      <div id="game-details" class="game-detail-layout" style="display: none;">
+        <!-- Ліва картка: Про пригоду -->
+        <article class="card game-detail-card">
+          <h2>Про пригоду</h2>
+          <div class="game-when-where">
+            <div class="when-where-item">
+              <span class="when-where-label">Коли</span>
+              <span id="game-date" class="when-where-value"></span>
+              <span id="game-time" class="when-where-value"></span>
+            </div>
+            <div class="when-where-item">
+              <span class="when-where-label">Де</span>
+              <span id="game-room" class="when-where-value"></span>
+              <span class="when-where-value">NRI Club</span>
+            </div>
+          </div>
+        </article>
 
-        <div class="game-info-grid">
-          <p class="game-meta">
-            <strong>Система:</strong> <span id="game-system"></span>
-          </p>
-          <p class="game-meta">
-            <strong>Кімната:</strong> <span id="game-room"></span>
-          </p>
-          <p class="game-meta">
-            <strong>Час:</strong> <span id="game-time"></span>
-          </p>
-          <p class="game-meta">
-            <strong>Гравці:</strong> <span id="game-players-count"></span>
+        <!-- Права картка: Гравці та запис -->
+        <aside class="card game-sidebar-card">
+          <div class="sidebar-counter-header">
+            <h3>Гравців: <span id="game-players-count"></span></h3>
             <span id="game-full-badge" class="badge badge-full" style="display: none;">Місць немає</span>
-          </p>
-        </div>
-
-        <!-- Блок дій для запису на гру -->
-        <div id="game-actions-block" class="game-action-block">
-          <!-- Для гостей -->
-          <div id="guest-action" style="display: none;">
-            <p>
-              Увійдіть, щоб записатися на гру.
-              <a id="login-link" href="login.html" class="btn btn-primary btn-sm" style="margin-left: 0.5rem;">Увійти</a>
-            </p>
           </div>
 
-          <!-- Для залогінених користувачів -->
-          <div id="user-action" style="display: none;">
-            <div id="enroll-box">
-              <button type="button" id="enroll-btn" class="btn btn-primary">Записатися</button>
+          <div id="game-actions-block">
+            <!-- Для гостей -->
+            <div id="guest-action" style="display: none;">
+              <p class="text-caption" style="color: var(--color-text-muted); margin-bottom: 12px;">
+                Увійдіть, щоб записатися на гру.
+              </p>
+              <a id="login-link" href="login.html" class="btn btn-primary" style="width: 100%;">Увійти</a>
             </div>
-            <div id="enrolled-box" style="display: none;">
-              <p class="enrolled-notice" style="margin-bottom: 0.75rem;">Ви записані на гру</p>
-              <button type="button" id="unenroll-btn" class="btn btn-danger">Вийти з гри</button>
+
+            <!-- Для залогінених користувачів -->
+            <div id="user-action" style="display: none;">
+              <div id="enroll-box">
+                <button type="button" id="enroll-btn" class="btn btn-primary" style="width: 100%;">Записатися</button>
+              </div>
+              <div id="enrolled-box" style="display: none;">
+                <p class="enrolled-status">Ви у списку учасників</p>
+                <p class="text-helper" style="margin-bottom: 16px;">
+                  Не зможете прийти? Вийдіть із гри, щоб звільнити місце для іншого гравця.
+                </p>
+                <button type="button" id="unenroll-btn" class="btn btn-secondary" style="width: 100%;">Вийти з гри</button>
+              </div>
             </div>
           </div>
-        </div>
-      </article>
+        </aside>
+      </div>
 
       <!-- Секція керування для майстра та власника -->
       <section id="manage" class="card manage-card" hidden>
-        <h2>Керування грою</h2>
-        <p id="manage-players-count" class="manage-counter"></p>
+        <div class="manage-header-meta">
+          <div>
+            <h2>Керування грою</h2>
+            <p class="text-caption" style="color: var(--color-text-muted);">Лише для майстра цієї гри та власника клубу.</p>
+          </div>
+          <p id="manage-players-count" class="manage-counter"></p>
+        </div>
 
-        <div id="manage-players-empty" class="empty-state" style="display: none; padding: 1.5rem 0;">
+        <div id="manage-players-empty" class="empty-state" style="display: none; padding: 24px 0;">
           <p>Поки ніхто не записаний</p>
         </div>
 
-        <div id="manage-table-container" class="table-responsive" style="display: none; margin-top: 1rem;">
+        <div id="manage-table-container" class="table-responsive" style="display: none; margin-bottom: 0;">
           <table class="table manage-players-table">
             <thead>
               <tr>
-                <th>Ім'я гравця</th>
+                <th>Гравець</th>
                 <th>Дата запису</th>
                 <th>Дія</th>
               </tr>
@@ -92,7 +117,11 @@
           </table>
         </div>
 
-        <div class="manage-danger-zone" style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border);">
+        <div class="manage-danger-zone">
+          <div>
+            <p class="manage-danger-title">Видалення гри</p>
+            <p class="manage-danger-desc">Гру та всі записи учасників буде видалено. Цю дію неможливо скасувати.</p>
+          </div>
           <button type="button" id="delete-game-btn" class="btn btn-danger">Видалити гру</button>
         </div>
       </section>
@@ -100,12 +129,16 @@
       <!-- Посилання до списку ігор при 404 або некоректному id -->
       <div id="not-found-block" class="card" style="display: none;">
         <p id="not-found-message"></p>
-        <p style="margin-top: 1rem;">
+        <p style="margin-top: 16px;">
           <a href="games.html" class="btn btn-secondary">До списку ігор</a>
         </p>
       </div>
     </div>
   </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">NRI Club · Місце для вашої історії</div>
+  </footer>
 
   <script src="app.js"></script>
   <script>
@@ -114,12 +147,16 @@
 
       var errorContainer = document.getElementById('error-message');
       var statusContainer = document.getElementById('status-message');
+      var enrolledAlert = document.getElementById('enrolled-alert');
+      var gameHero = document.getElementById('game-hero');
       var gameDetails = document.getElementById('game-details');
       var notFoundBlock = document.getElementById('not-found-block');
       var notFoundMessage = document.getElementById('not-found-message');
 
       var gameTitle = document.getElementById('game-title');
       var gameSystem = document.getElementById('game-system');
+      var gameMaster = document.getElementById('game-master');
+      var gameDate = document.getElementById('game-date');
       var gameRoom = document.getElementById('game-room');
       var gameTime = document.getElementById('game-time');
       var gamePlayersCount = document.getElementById('game-players-count');
@@ -153,6 +190,7 @@
       var session = App.getSession();
       var roomsMap = {};
       var currentGame = null;
+      var currentMe = null;
 
       function showStatus(text) {
         if (!text) {
@@ -162,6 +200,22 @@
         }
         statusContainer.textContent = text;
         statusContainer.style.display = 'block';
+      }
+
+      function formatDurationLabel(minutes) {
+        var mins = Number.parseInt(minutes, 10) || 0;
+        if (mins <= 0) return '';
+        var hours = mins / 60;
+        var hoursStr = Number.isInteger(hours) ? String(hours) : hours.toFixed(1).replace('.', ',');
+        var mod10 = hours % 10;
+        var mod100 = hours % 100;
+        var unit = 'год';
+        if (Number.isInteger(hours)) {
+          if (mod10 === 1 && mod100 !== 11) unit = 'година';
+          else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) unit = 'години';
+          else unit = 'годин';
+        }
+        return hoursStr + ' ' + unit;
       }
 
       async function loadRooms() {
@@ -177,10 +231,41 @@
         }
       }
 
+      async function resolveCurrentMe() {
+        if (!session || !session.token) return null;
+        if (currentMe) return currentMe;
+        try {
+          currentMe = await App.getMe();
+        } catch (e) {
+          currentMe = null;
+        }
+        return currentMe;
+      }
+
+      async function loadMasterNameIfAllowed(game) {
+        var me = await resolveCurrentMe();
+        if (!me || !game || !game.master_id) return;
+        if (me.id === game.master_id && me.name) {
+          gameMaster.textContent = 'Майстер: ' + me.name;
+          gameMaster.style.display = 'block';
+          return;
+        }
+        if (me.role === 'owner') {
+          try {
+            var masterUser = await App.api('GET', '/users/' + encodeURIComponent(game.master_id));
+            if (masterUser && masterUser.name) {
+              gameMaster.textContent = 'Майстер: ' + masterUser.name;
+              gameMaster.style.display = 'block';
+            }
+          } catch (e) {}
+        }
+      }
+
       function updateActionState(isEnrolled) {
         if (!session || !session.token) {
           guestAction.style.display = 'block';
           userAction.style.display = 'none';
+          enrolledAlert.style.display = 'none';
           loginLink.href = 'login.html?next=' + encodeURIComponent('game.html?id=' + gameId);
           return;
         }
@@ -191,15 +276,19 @@
         if (isEnrolled) {
           enrollBox.style.display = 'none';
           enrolledBox.style.display = 'block';
+          enrolledAlert.style.display = 'block';
         } else {
           enrolledBox.style.display = 'none';
+          enrolledAlert.style.display = 'none';
           enrollBox.style.display = 'block';
 
           if (currentGame && currentGame.current_players >= currentGame.max_players) {
             enrollBtn.disabled = true;
+            enrollBtn.textContent = 'Місць немає';
             enrollBtn.title = 'Вільних місць немає';
           } else {
             enrollBtn.disabled = false;
+            enrollBtn.textContent = 'Записатися';
             enrollBtn.title = '';
           }
         }
@@ -210,7 +299,7 @@
         gamePlayersCount.textContent = currentGame.current_players + '/' + currentGame.max_players;
 
         if (currentGame.current_players >= currentGame.max_players) {
-          gameFullBadge.style.display = 'inline-block';
+          gameFullBadge.style.display = 'inline-flex';
         } else {
           gameFullBadge.style.display = 'none';
         }
@@ -224,7 +313,7 @@
           return false;
         }
         try {
-          var me = await App.getMe();
+          var me = await resolveCurrentMe();
           if (!me) return false;
           if (me.role === 'owner') return true;
           if (currentGame && me.id === currentGame.master_id) return true;
@@ -234,15 +323,26 @@
         }
       }
 
-      function updateGameView(game) {
+      function isEnrolledFromHistory(me) {
+        if (!me || !Array.isArray(me.game_history)) return false;
+        for (var i = 0; i < me.game_history.length; i++) {
+          if (me.game_history[i].game_id === gameId) return true;
+        }
+        return false;
+      }
+
+      async function updateGameView(game) {
         currentGame = game;
         gameTitle.textContent = game.title;
         gameSystem.textContent = game.system;
-        gameRoom.textContent = roomsMap[game.room_id] || game.room_id;
 
-        var formattedDate = App.formatDateTime(game.starts_at);
+        var roomName = roomsMap[game.room_id] || game.room_id;
+        gameRoom.textContent = 'Кімната «' + roomName + '»';
+
+        gameDate.textContent = App.formatShortDate(game.starts_at, true);
         var slotStr = App.formatSlot(game.starts_at, game.duration_minutes);
-        gameTime.textContent = formattedDate + (slotStr ? ' (' + slotStr + ')' : '');
+        var durationStr = formatDurationLabel(game.duration_minutes);
+        gameTime.textContent = slotStr + (durationStr ? ' · ' + durationStr : '');
 
         renderGameCounter();
 
@@ -251,21 +351,31 @@
           isEnrolled = sessionStorage.getItem('enrolled_game_' + gameId) === 'true';
         } catch (e) {}
 
+        var me = await resolveCurrentMe();
+        if (!isEnrolled && isEnrolledFromHistory(me)) {
+          isEnrolled = true;
+          try {
+            sessionStorage.setItem('enrolled_game_' + gameId, 'true');
+          } catch (e) {}
+        }
+
         updateActionState(isEnrolled);
+        loadMasterNameIfAllowed(game);
 
         if (editGameBtn) {
           editGameBtn.href = 'create-game.html?id=' + encodeURIComponent(gameId);
           editGameBtn.style.display = 'none';
           canManageCurrentGame().then(function (canManage) {
             if (canManage) {
-              editGameBtn.style.display = 'inline-block';
+              editGameBtn.style.display = 'inline-flex';
             } else {
               editGameBtn.style.display = 'none';
             }
           });
         }
 
-        gameDetails.style.display = 'block';
+        gameHero.style.display = 'flex';
+        gameDetails.style.display = 'grid';
       }
 
       async function syncGameDetailsQuietly() {

@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Створити гру — NRI Club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,6 +21,15 @@
     <div class="container">
       <div class="page-nav">
         <a id="nav-back-link" href="games.html" class="nav-back">&larr; До списку ігор</a>
+      </div>
+
+      <!-- Заголовок сторінки -->
+      <div id="create-game-hero" class="page-hero" style="display: none;">
+        <div class="page-hero-text">
+          <p class="eyebrow">ОРГАНІЗАЦІЯ ГРИ</p>
+          <h1 id="form-title">Створити гру</h1>
+          <p id="form-subtitle" class="page-subtitle">Заповніть деталі, щоб зарезервувати кімнату та запросити гравців.</p>
+        </div>
       </div>
 
       <!-- Повідомлення для гостя -->
@@ -55,66 +67,97 @@
         </p>
       </div>
 
-      <!-- Форма створення/редагування гри для master та owner -->
-      <section id="create-game-section" class="card" style="display: none;">
-        <h1 id="form-title">Створення нової гри</h1>
+      <!-- Двоколонкова сітка: форма + бічна панель -->
+      <div id="create-game-section" class="create-game-layout" style="display: none;">
 
-        <!-- Область помилок -->
-        <div id="error-message" class="alert alert-error" style="display: none;" role="alert"></div>
+        <!-- Ліва колонка: форма -->
+        <div>
+          <div class="card">
+            <h2 style="margin-bottom: var(--space-4);">Деталі гри</h2>
 
-        <form id="create-game-form" novalidate>
-          <div class="form-group">
-            <label for="game-title">Назва гри</label>
-            <input type="text" id="game-title" name="title" required minlength="3" maxlength="100" placeholder="Прокляття Страда">
-            <span id="title-error" class="field-error" style="display: none;"></span>
-            <span class="field-hint">Від 3 до 100 символів</span>
+            <!-- Область помилок -->
+            <div id="error-message" class="alert alert-error" style="display: none;" role="alert"></div>
+
+            <form id="create-game-form" novalidate>
+              <div class="form-group">
+                <label for="game-title">Назва гри *</label>
+                <input type="text" id="game-title" name="title" required minlength="3" maxlength="100" placeholder="Введіть назву гри">
+                <span id="title-error" class="field-error" style="display: none;"></span>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="game-system">Ігрова система *</label>
+                  <input type="text" id="game-system" name="system" required minlength="2" maxlength="50" list="systems-datalist" placeholder="Dungeons &amp; Dragons 5e">
+                  <datalist id="systems-datalist"></datalist>
+                  <span id="system-error" class="field-error" style="display: none;"></span>
+                </div>
+                <div class="form-group">
+                  <label for="game-room">Кімната *</label>
+                  <select id="game-room" name="room_id" required>
+                    <option value="">Оберіть кімнату</option>
+                  </select>
+                  <span id="room-error" class="field-error" style="display: none;"></span>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="game-starts-at">Дата й час початку *</label>
+                <input type="datetime-local" id="game-starts-at" name="starts_at" required>
+                <span id="starts-at-error" class="field-error" style="display: none;"></span>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="game-duration">Тривалість, год *</label>
+                  <input type="number" id="game-duration" name="duration_minutes" value="3" min="0.5" max="12" step="0.5" required>
+                  <span id="duration-error" class="field-error" style="display: none;"></span>
+                </div>
+                <div class="form-group">
+                  <label for="game-max-players">Максимум гравців *</label>
+                  <input type="number" id="game-max-players" name="max_players" value="5" min="2" max="8" required>
+                  <span id="max-players-error" class="field-error" style="display: none;"></span>
+                </div>
+              </div>
+
+              <p class="text-helper" style="margin-bottom: var(--space-4);">* Обов'язкові поля. <span id="end-time-hint"></span></p>
+
+              <div class="form-actions">
+                <button type="submit" id="create-game-submit-btn" class="btn btn-primary">Створити гру</button>
+                <a id="cancel-btn" href="games.html" class="btn btn-secondary">Скасувати</a>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Права колонка: бічна панель -->
+        <div class="create-game-sidebar">
+          <!-- Поточна гра (лише в режимі редагування) -->
+          <div id="current-game-card" class="card sidebar-info-card" style="display: none;">
+            <p class="text-helper" style="margin-bottom: var(--space-2);">Поточна гра</p>
+            <h3 id="current-game-title" style="margin-bottom: var(--space-3);"></h3>
+            <div id="current-game-meta" class="sidebar-meta-block"></div>
           </div>
 
-          <div class="form-group">
-            <label for="game-system">Ігрова система</label>
-            <input type="text" id="game-system" name="system" required minlength="2" maxlength="50" placeholder="D&D 5e">
-            <span id="system-error" class="field-error" style="display: none;"></span>
-            <span class="field-hint">Від 2 до 50 символів</span>
+          <!-- Перед збереженням -->
+          <div class="card sidebar-hint-card">
+            <h3 style="color: var(--color-success); margin-bottom: var(--space-3);">Перед збереженням</h3>
+            <p class="text-caption" style="color: var(--color-text-muted); margin-bottom: var(--space-3);">
+              Перевірте доступність кімнати в календарі. Ліміт місць не може бути меншим за кількість учасників.
+            </p>
+            <a href="calendar.html" class="sidebar-hint-link">Переглянути календар &rarr;</a>
           </div>
+        </div>
 
-          <div class="form-group">
-            <label for="game-room">Кімната</label>
-            <select id="game-room" name="room_id" required>
-              <option value="">Оберіть кімнату</option>
-            </select>
-            <span id="room-error" class="field-error" style="display: none;"></span>
-          </div>
-
-          <div class="form-group">
-            <label for="game-starts-at">Дата й час початку</label>
-            <input type="datetime-local" id="game-starts-at" name="starts_at" required>
-            <span id="starts-at-error" class="field-error" style="display: none;"></span>
-          </div>
-
-          <div class="form-group">
-            <label for="game-duration">Тривалість (хвилини)</label>
-            <input type="number" id="game-duration" name="duration_minutes" value="180" min="30" max="720" required>
-            <span id="duration-error" class="field-error" style="display: none;"></span>
-            <span class="field-hint">Від 30 до 720 хвилин</span>
-          </div>
-
-          <div class="form-group">
-            <label for="game-max-players">Максимум гравців</label>
-            <input type="number" id="game-max-players" name="max_players" value="5" min="2" max="8" required>
-            <span id="max-players-error" class="field-error" style="display: none;"></span>
-            <span class="field-hint">Від 2 до 8 гравців, не більше за місткість обраної кімнати</span>
-          </div>
-
-          <div class="form-actions" style="margin-top: 1.5rem;">
-            <button type="submit" id="create-game-submit-btn" class="btn btn-primary">Створити гру</button>
-            <a id="cancel-btn" href="games.html" class="btn btn-secondary" style="margin-left: 0.5rem;">Скасувати</a>
-          </div>
-        </form>
-      </section>
+      </div>
     </div>
   </main>
 
-  <script src="app.js"></script>
+  <footer class="site-footer">
+    <div class="footer-inner">NRI Club · Місце для вашої історії</div>
+  </footer>
+
+<script src="app.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async function () {
       App.renderNav();
@@ -131,9 +174,11 @@
       var notFoundBlock = document.getElementById('not-found-block');
       var notFoundMessage = document.getElementById('not-found-message');
       var formSection = document.getElementById('create-game-section');
+      var createGameHero = document.getElementById('create-game-hero');
 
       var navBackLink = document.getElementById('nav-back-link');
       var formTitle = document.getElementById('form-title');
+      var formSubtitle = document.getElementById('form-subtitle');
       var guestTitle = document.getElementById('guest-title');
       var guestDesc = document.getElementById('guest-desc');
       var playerTitle = document.getElementById('player-title');
@@ -149,6 +194,11 @@
       var submitBtn = document.getElementById('create-game-submit-btn');
       var cancelBtn = document.getElementById('cancel-btn');
       var errorContainer = document.getElementById('error-message');
+      var endTimeHint = document.getElementById('end-time-hint');
+
+      var currentGameCard = document.getElementById('current-game-card');
+      var currentGameTitle = document.getElementById('current-game-title');
+      var currentGameMeta = document.getElementById('current-game-meta');
 
       var titleError = document.getElementById('title-error');
       var systemError = document.getElementById('system-error');
@@ -178,6 +228,26 @@
           ':' +
           pad(date.getMinutes())
         );
+      }
+
+      function updateEndTimeHint() {
+        if (!endTimeHint) return;
+        var startsAtVal = startsAtInput.value;
+        var durationHours = parseFloat(durationInput.value);
+        if (!startsAtVal || Number.isNaN(durationHours) || durationHours <= 0) {
+          endTimeHint.textContent = '';
+          return;
+        }
+        var durationMins = Math.round(durationHours * 60);
+        var start = new Date(startsAtVal);
+        if (Number.isNaN(start.getTime())) {
+          endTimeHint.textContent = '';
+          return;
+        }
+        var end = new Date(start.getTime() + durationMins * 60000);
+        function pad(n) { return n < 10 ? '0' + n : String(n); }
+        var endStr = pad(end.getHours()) + ':' + pad(end.getMinutes());
+        endTimeHint.textContent = 'Час завершення: ' + endStr + '.';
       }
 
       function mapApiError(err) {
@@ -224,6 +294,25 @@
         }
       }
 
+      async function loadSystemsSuggestions() {
+        try {
+          var res = await App.api('GET', '/games?limit=100');
+          var games = (res && res.items) || [];
+          var seen = {};
+          var datalist = document.getElementById('systems-datalist');
+          if (!datalist) return;
+          for (var i = 0; i < games.length; i++) {
+            var sys = games[i].system;
+            if (sys && !seen[sys]) {
+              seen[sys] = true;
+              var opt = document.createElement('option');
+              opt.value = sys;
+              datalist.appendChild(opt);
+            }
+          }
+        } catch (e) { /* non-critical */ }
+      }
+
       function clearValidationErrors() {
         App.showError(null, errorContainer);
         var inputs = [titleInput, systemInput, roomSelect, startsAtInput, durationInput, maxPlayersInput];
@@ -266,11 +355,13 @@
           return;
         }
 
-        document.title = 'Редагувати гру';
+        document.title = 'Редагувати гру — NRI Club';
         formTitle.textContent = 'Редагувати гру';
+        if (formSubtitle) formSubtitle.textContent = 'Оновіть деталі пригоди — і повертайтеся до гри.';
         submitBtn.textContent = 'Зберегти зміни';
         cancelBtn.href = 'game.html?id=' + encodeURIComponent(gameId);
         navBackLink.href = 'game.html?id=' + encodeURIComponent(gameId);
+        navBackLink.textContent = '← До гри';
 
         try {
           currentGame = await App.api('GET', '/games/' + encodeURIComponent(gameId));
@@ -300,19 +391,43 @@
         }
 
         await loadRooms();
+        loadSystemsSuggestions();
 
         titleInput.value = currentGame.title;
         systemInput.value = currentGame.system;
         roomSelect.value = currentGame.room_id;
         startsAtInput.value = toLocalDatetimeInputValue(currentGame.starts_at);
-        durationInput.value = currentGame.duration_minutes;
+        durationInput.value = (currentGame.duration_minutes / 60).toString();
         maxPlayersInput.value = currentGame.max_players;
 
-        formSection.style.display = 'block';
+        // Populate current-game-card
+        if (currentGameCard && currentGameTitle && currentGameMeta) {
+          currentGameTitle.textContent = currentGame.title;
+          var roomName = roomsMap[currentGame.room_id] ? roomsMap[currentGame.room_id].name : currentGame.room_id;
+          var dateStr = App.formatShortDate(currentGame.starts_at, false);
+          var slotStr = App.formatSlot(currentGame.starts_at, currentGame.duration_minutes);
+          while (currentGameMeta.firstChild) currentGameMeta.removeChild(currentGameMeta.firstChild);
+          currentGameMeta.appendChild(document.createTextNode(dateStr + ' · ' + slotStr));
+          currentGameMeta.appendChild(document.createElement('br'));
+          currentGameMeta.appendChild(document.createTextNode('Кімната «' + roomName + '»'));
+          currentGameMeta.appendChild(document.createElement('br'));
+          currentGameMeta.appendChild(document.createTextNode((currentGame.current_players || 0) + ' записаних гравців'));
+          currentGameCard.style.display = 'block';
+        }
+
+        updateEndTimeHint();
+        createGameHero.style.display = 'block';
+        formSection.style.display = 'grid';
       } else {
         await loadRooms();
-        formSection.style.display = 'block';
+        loadSystemsSuggestions();
+        updateEndTimeHint();
+        createGameHero.style.display = 'block';
+        formSection.style.display = 'grid';
       }
+
+      startsAtInput.addEventListener('change', updateEndTimeHint);
+      durationInput.addEventListener('input', updateEndTimeHint);
 
       form.addEventListener('submit', async function (e) {
         e.preventDefault();
@@ -322,68 +437,70 @@
         var system = systemInput.value.trim();
         var roomId = roomSelect.value;
         var startsAtVal = startsAtInput.value;
-        var duration = Number.parseInt(durationInput.value, 10);
+        var durationHours = parseFloat(durationInput.value);
+        var duration = Number.isNaN(durationHours) ? NaN : Math.round(durationHours * 60);
         var maxPlayers = Number.parseInt(maxPlayersInput.value, 10);
 
         var hasError = false;
+        var errorCount = 0;
         var firstInvalid = null;
 
         if (!title) {
           showFieldError(titleInput, titleError, 'Введіть назву гри');
-          hasError = true;
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || titleInput;
         } else if (title.length < 3 || title.length > 100) {
           showFieldError(titleInput, titleError, 'Назва має містити від 3 до 100 символів');
-          hasError = true;
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || titleInput;
         }
 
         if (!system) {
           showFieldError(systemInput, systemError, 'Введіть ігрову систему');
-          hasError = true;
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || systemInput;
         } else if (system.length < 2 || system.length > 50) {
           showFieldError(systemInput, systemError, 'Система має містити від 2 до 50 символів');
-          hasError = true;
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || systemInput;
         }
 
         if (!roomId) {
           showFieldError(roomSelect, roomError, 'Оберіть кімнату');
-          hasError = true;
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || roomSelect;
         } else {
           var selectedRoom = roomsMap[roomId];
           var isRoomUnchanged = isEditMode && currentGame && currentGame.room_id === roomId;
           if (!isRoomUnchanged && selectedRoom && selectedRoom.is_blocked) {
             showFieldError(roomSelect, roomError, 'Ця кімната заблокована');
-            hasError = true;
+            hasError = true; errorCount++;
             firstInvalid = firstInvalid || roomSelect;
           }
         }
 
         if (!startsAtVal) {
           showFieldError(startsAtInput, startsAtError, 'Вкажіть дату й час початку');
-          hasError = true;
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || startsAtInput;
         } else {
           var dateObj = new Date(startsAtVal);
           if (Number.isNaN(dateObj.getTime())) {
             showFieldError(startsAtInput, startsAtError, 'Некоректний формат дати й часу');
-            hasError = true;
+            hasError = true; errorCount++;
             firstInvalid = firstInvalid || startsAtInput;
           }
         }
 
         if (Number.isNaN(duration) || duration < 30 || duration > 720) {
-          showFieldError(durationInput, durationError, 'Тривалість має бути від 30 до 720 хвилин');
-          hasError = true;
+          showFieldError(durationInput, durationError, 'Тривалість має бути від 0.5 до 12 годин');
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || durationInput;
         }
 
         if (Number.isNaN(maxPlayers) || maxPlayers < 2 || maxPlayers > 8) {
           showFieldError(maxPlayersInput, maxPlayersError, 'Кількість гравців має бути від 2 до 8');
-          hasError = true;
+          hasError = true; errorCount++;
           firstInvalid = firstInvalid || maxPlayersInput;
         } else if (roomId && roomsMap[roomId]) {
           var roomCapacity = roomsMap[roomId].capacity;
@@ -393,13 +510,19 @@
               maxPlayersError,
               'Максимум гравців (' + maxPlayers + ') не може перевищувати місткість кімнати (' + roomCapacity + ')'
             );
-            hasError = true;
+            hasError = true; errorCount++;
             firstInvalid = firstInvalid || maxPlayersInput;
           }
         }
 
         if (hasError) {
-          App.showError(new Error('Будь ласка, виправте помилки у формі'), errorContainer);
+          function ukrErrorWord(n) {
+            var mod10 = n % 10, mod100 = n % 100;
+            if (mod10 === 1 && mod100 !== 11) return n + ' помилку';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + ' помилки';
+            return n + ' помилок';
+          }
+          App.showError(new Error('Не вдалося зберегти зміни. Виправте ' + ukrErrorWord(errorCount) + ' нижче.'), errorContainer);
           if (firstInvalid) firstInvalid.focus();
           return;
         }
@@ -439,7 +562,12 @@
             window.location.href = 'game.html?id=' + encodeURIComponent(gameId);
           } catch (err) {
             submitBtn.disabled = false;
-            App.showError(mapApiError(err), errorContainer);
+            var mappedErr = mapApiError(err);
+            if (err.code === 'MAX_PLAYERS_BELOW_ENROLLED') {
+              var enrolled = currentGame.current_players || 0;
+              showFieldError(maxPlayersInput, maxPlayersError, err.message || 'У грі вже більше гравців. Мінімум — ' + enrolled + '.');
+            }
+            App.showError(mappedErr, errorContainer);
           }
         } else {
           submitBtn.disabled = true;
@@ -466,4 +594,5 @@
     });
   </script>
 </body>
+
 </html>

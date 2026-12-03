@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ігри — NRI Club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,25 +19,57 @@
 
   <main class="main-content">
     <div class="container">
-      <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <h1>Ігри</h1>
+      <div class="page-hero">
+        <div class="page-hero-text">
+          <p class="eyebrow">ВАШ КЛУБ. ВАШІ ПРИГОДИ.</p>
+          <h1>Знайдіть свою гру</h1>
+          <p class="page-subtitle">Збирайте партію, пробуйте нові системи та грайте разом.</p>
+        </div>
         <div id="create-game-action" style="display: none;">
-          <a href="create-game.html" class="btn btn-primary">Створити гру</a>
+          <a href="create-game.html" class="btn btn-primary">+ Створити гру</a>
         </div>
       </div>
 
       <!-- Повідомлення про успішні дії -->
       <div id="status-message" class="alert alert-success" style="display: none;" role="status"></div>
 
-      <!-- Фільтр кімнат -->
-      <section class="card filter-card">
-        <div class="form-group" style="margin-bottom: 0;">
-          <label for="room-filter">Фільтр за кімнатою</label>
-          <select id="room-filter">
-            <option value="">Усі кімнати</option>
-          </select>
+      <!-- Фільтри -->
+      <section class="card filter-card" aria-label="Фільтри ігор">
+        <div class="filter-grid">
+          <div class="form-group filter-search-group">
+            <label for="search-filter">Пошук гри</label>
+            <input type="text" id="search-filter" placeholder="Назва або ігрова система">
+          </div>
+          <div class="form-group">
+            <label for="system-filter">Система</label>
+            <select id="system-filter">
+              <option value="">Усі системи</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="room-filter">Кімната</label>
+            <select id="room-filter">
+              <option value="">Усі кімнати</option>
+            </select>
+          </div>
+          <div class="form-group filter-date-group">
+            <label for="date-filter">Дата</label>
+            <select id="date-filter">
+              <option value="">Усі дати</option>
+            </select>
+          </div>
         </div>
       </section>
+
+      <!-- Вкладки і лічильник -->
+      <div class="games-toolbar">
+        <div class="tabs-list" role="tablist" aria-label="Категорії ігор">
+          <button type="button" id="tab-all" class="tab-btn active" role="tab" aria-selected="true" data-tab="all">Усі ігри</button>
+          <button type="button" id="tab-my" class="tab-btn" role="tab" aria-selected="false" data-tab="my" style="display: none;">Мої ігри</button>
+          <button type="button" id="tab-available" class="tab-btn" role="tab" aria-selected="false" data-tab="available">Є вільні місця</button>
+        </div>
+        <span id="games-count" class="games-count"></span>
+      </div>
 
       <!-- Область помилок -->
       <div id="error-message" class="alert alert-error" style="display: none;" role="alert"></div>
@@ -48,18 +83,29 @@
       <div id="games-container" class="games-grid"></div>
 
       <!-- Пагінація -->
-      <div class="pagination-block" style="text-align: center; margin-top: 1rem;">
+      <div class="pagination-block" style="text-align: center; margin-top: 8px;">
         <button type="button" id="load-more-btn" class="btn btn-secondary" style="display: none;">Показати ще</button>
       </div>
     </div>
   </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">NRI Club · Місце для вашої історії</div>
+  </footer>
 
   <script src="app.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       App.renderNav();
 
+      var searchFilter = document.getElementById('search-filter');
+      var systemFilter = document.getElementById('system-filter');
       var roomFilter = document.getElementById('room-filter');
+      var dateFilter = document.getElementById('date-filter');
+      var tabAll = document.getElementById('tab-all');
+      var tabMy = document.getElementById('tab-my');
+      var tabAvailable = document.getElementById('tab-available');
+      var gamesCountEl = document.getElementById('games-count');
       var gamesContainer = document.getElementById('games-container');
       var loadMoreBtn = document.getElementById('load-more-btn');
       var emptyState = document.getElementById('empty-state');
@@ -79,56 +125,141 @@
       }
 
       var roomsMap = {};
+      var allGames = [];
+      var currentMe = null;
+      var myEnrolledIds = {};
       var currentOffset = 0;
-      var limit = 12;
-      var selectedRoomId = '';
+      var limit = 100;
+      var activeTab = 'all';
+
+      function getDateKey(isoString) {
+        if (!isoString) return '';
+        var d = new Date(isoString);
+        if (Number.isNaN(d.getTime())) return '';
+        var m = d.getMonth() + 1;
+        var day = d.getDate();
+        return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+      }
+
+      function populateDynamicFilters() {
+        var prevSystem = systemFilter.value;
+        var prevDate = dateFilter.value;
+
+        var systems = {};
+        var dates = {};
+        for (var i = 0; i < allGames.length; i++) {
+          var g = allGames[i];
+          if (g.system) systems[g.system] = true;
+          var dk = getDateKey(g.starts_at);
+          if (dk && !dates[dk]) {
+            dates[dk] = App.formatShortDate(g.starts_at, false);
+          }
+        }
+
+        while (systemFilter.options.length > 1) systemFilter.remove(1);
+        Object.keys(systems).sort().forEach(function (sys) {
+          systemFilter.appendChild(App.el('option', { value: sys }, sys));
+        });
+        systemFilter.value = systems[prevSystem] ? prevSystem : '';
+
+        while (dateFilter.options.length > 1) dateFilter.remove(1);
+        Object.keys(dates).sort().forEach(function (dk) {
+          dateFilter.appendChild(App.el('option', { value: dk }, dates[dk]));
+        });
+        dateFilter.value = dates[prevDate] ? prevDate : '';
+      }
 
       function renderGameCard(game) {
         var card = App.el('article', { className: 'card game-card' });
 
-        var title = App.el('h2', { className: 'game-title' }, game.title);
-        card.appendChild(title);
+        var body = App.el('div', { className: 'game-card-body' });
+        body.appendChild(App.el('div', { className: 'game-system-eyebrow' }, game.system));
+        body.appendChild(App.el('h2', { className: 'game-title' }, game.title));
 
-        var system = App.el('p', { className: 'game-meta game-system' }, [
-          App.el('strong', {}, 'Система: '),
-          game.system
-        ]);
-        card.appendChild(system);
+        var metaBlock = App.el('div', { className: 'game-meta-block' });
+        var dateStr = App.formatShortDate(game.starts_at, false);
+        var slotStr = App.formatSlot(game.starts_at, game.duration_minutes);
+        var timeText = dateStr + (slotStr ? ' · ' + slotStr : '');
+        metaBlock.appendChild(App.el('p', { className: 'game-meta game-time' }, timeText));
 
         var roomName = roomsMap[game.room_id] || game.room_id;
-        var room = App.el('p', { className: 'game-meta game-room' }, [
-          App.el('strong', {}, 'Кімната: '),
-          roomName
-        ]);
-        card.appendChild(room);
+        metaBlock.appendChild(App.el('p', { className: 'game-meta game-room' }, 'Кімната «' + roomName + '»'));
+        body.appendChild(metaBlock);
+        card.appendChild(body);
 
-        var formattedDate = App.formatDateTime(game.starts_at);
-        var slotStr = App.formatSlot(game.starts_at, game.duration_minutes);
-        var timeText = formattedDate + (slotStr ? ' (' + slotStr + ')' : '');
-        var timeElem = App.el('p', { className: 'game-meta game-time' }, [
-          App.el('strong', {}, 'Час: '),
-          timeText
-        ]);
-        card.appendChild(timeElem);
-
+        var footer = App.el('div', { className: 'game-card-footer' });
         var counterRow = App.el('div', { className: 'game-counter-row' });
-        var playersText = 'Гравці: ' + game.current_players + '/' + game.max_players;
+        var playersText = 'Гравців: ' + game.current_players + '/' + game.max_players;
         counterRow.appendChild(App.el('span', { className: 'players-count' }, playersText));
 
         if (game.current_players >= game.max_players) {
           counterRow.appendChild(App.el('span', { className: 'badge badge-full' }, 'Місць немає'));
         }
-        card.appendChild(counterRow);
+        footer.appendChild(counterRow);
 
-        var actions = App.el('div', { className: 'game-actions' });
         var detailLink = App.el('a', {
           href: 'game.html?id=' + encodeURIComponent(game.id),
-          className: 'btn btn-primary btn-sm'
+          className: 'btn btn-secondary game-detail-btn'
         }, 'Детальніше');
-        actions.appendChild(detailLink);
-        card.appendChild(actions);
+        footer.appendChild(detailLink);
 
+        card.appendChild(footer);
         return card;
+      }
+
+      function applyFiltersAndRender() {
+        while (gamesContainer.firstChild) {
+          gamesContainer.removeChild(gamesContainer.firstChild);
+        }
+
+        var query = (searchFilter.value || '').trim().toLowerCase();
+        var selectedSystem = systemFilter.value;
+        var selectedRoom = roomFilter.value;
+        var selectedDate = dateFilter.value;
+
+        var filtered = [];
+        for (var i = 0; i < allGames.length; i++) {
+          var g = allGames[i];
+          if (query) {
+            var hayTitle = (g.title || '').toLowerCase();
+            var haySys = (g.system || '').toLowerCase();
+            if (hayTitle.indexOf(query) === -1 && haySys.indexOf(query) === -1) continue;
+          }
+          if (selectedSystem && g.system !== selectedSystem) continue;
+          if (selectedRoom && g.room_id !== selectedRoom) continue;
+          if (selectedDate && getDateKey(g.starts_at) !== selectedDate) continue;
+
+          if (activeTab === 'available' && g.current_players >= g.max_players) continue;
+          if (activeTab === 'my') {
+            var isMyMaster = currentMe && g.master_id === currentMe.id;
+            var isMyEnrolled = !!myEnrolledIds[g.id];
+            if (!isMyMaster && !isMyEnrolled) continue;
+          }
+          filtered.push(g);
+        }
+
+        gamesCountEl.textContent = App.pluralizeGames(filtered.length) + ' найближчим часом';
+
+        if (filtered.length === 0) {
+          emptyState.style.display = 'block';
+          return;
+        }
+
+        emptyState.style.display = 'none';
+        for (var j = 0; j < filtered.length; j++) {
+          gamesContainer.appendChild(renderGameCard(filtered[j]));
+        }
+      }
+
+      function setActiveTab(tabName) {
+        activeTab = tabName;
+        var tabs = [tabAll, tabMy, tabAvailable];
+        for (var i = 0; i < tabs.length; i++) {
+          var isSelected = tabs[i].getAttribute('data-tab') === tabName;
+          tabs[i].className = isSelected ? 'tab-btn active' : 'tab-btn';
+          tabs[i].setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        }
+        applyFiltersAndRender();
       }
 
       async function loadRooms() {
@@ -138,8 +269,7 @@
             for (var i = 0; i < data.items.length; i++) {
               var r = data.items[i];
               roomsMap[r.id] = r.name;
-              var opt = App.el('option', { value: r.id }, r.name);
-              roomFilter.appendChild(opt);
+              roomFilter.appendChild(App.el('option', { value: r.id }, r.name));
             }
           }
         } catch (err) {
@@ -147,21 +277,32 @@
         }
       }
 
+      async function loadMeIfLoggedIn() {
+        if (!session) return;
+        try {
+          currentMe = await App.getMe();
+          if (currentMe) {
+            if (Array.isArray(currentMe.game_history)) {
+              for (var i = 0; i < currentMe.game_history.length; i++) {
+                myEnrolledIds[currentMe.game_history[i].game_id] = true;
+              }
+            }
+            tabMy.style.display = 'inline-block';
+          }
+        } catch (err) {
+          // Ігноруємо некритичну помилку профілю при завантаженні списку
+        }
+      }
+
       async function loadGames(reset) {
         App.showError(null, errorContainer);
         if (reset) {
           currentOffset = 0;
-          while (gamesContainer.firstChild) {
-            gamesContainer.removeChild(gamesContainer.firstChild);
-          }
+          allGames = [];
           emptyState.style.display = 'none';
         }
 
         var path = '/games?limit=' + limit + '&offset=' + currentOffset;
-        if (selectedRoomId) {
-          path += '&room_id=' + encodeURIComponent(selectedRoomId);
-        }
-
         loadMoreBtn.disabled = true;
 
         try {
@@ -169,34 +310,29 @@
           loadMoreBtn.disabled = false;
 
           var items = res.items || [];
-          if (reset && items.length === 0) {
-            emptyState.style.display = 'block';
-            loadMoreBtn.style.display = 'none';
-            return;
-          }
-
-          emptyState.style.display = 'none';
-
           for (var i = 0; i < items.length; i++) {
-            gamesContainer.appendChild(renderGameCard(items[i]));
+            allGames.push(items[i]);
           }
+
+          populateDynamicFilters();
+          applyFiltersAndRender();
 
           var hasMore = res.pagination && res.pagination.has_more;
-          if (hasMore) {
-            loadMoreBtn.style.display = 'inline-block';
-          } else {
-            loadMoreBtn.style.display = 'none';
-          }
+          loadMoreBtn.style.display = hasMore ? 'inline-flex' : 'none';
         } catch (err) {
           loadMoreBtn.disabled = false;
           App.showError(err, errorContainer);
         }
       }
 
-      roomFilter.addEventListener('change', function () {
-        selectedRoomId = roomFilter.value;
-        loadGames(true);
-      });
+      searchFilter.addEventListener('input', applyFiltersAndRender);
+      systemFilter.addEventListener('change', applyFiltersAndRender);
+      roomFilter.addEventListener('change', applyFiltersAndRender);
+      dateFilter.addEventListener('change', applyFiltersAndRender);
+
+      tabAll.addEventListener('click', function () { setActiveTab('all'); });
+      tabMy.addEventListener('click', function () { setActiveTab('my'); });
+      tabAvailable.addEventListener('click', function () { setActiveTab('available'); });
 
       loadMoreBtn.addEventListener('click', function () {
         currentOffset += limit;
@@ -204,7 +340,7 @@
       });
 
       async function init() {
-        await loadRooms();
+        await Promise.all([loadRooms(), loadMeIfLoggedIn()]);
         await loadGames(true);
       }
 
