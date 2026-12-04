@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import List
 
-from fastapi import APIRouter, Path, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Path, Query, Response
 from pydantic import AwareDatetime
 
 from errors import ApiError, error_docs
@@ -19,8 +19,9 @@ from schemas import (
     UserRole,
 )
 from security import CurrentUser, require_roles
-from models import Enrollment as EnrollmentModel, Game as GameModel, RoomBlock as RoomBlockModel
-from notifications import build_cancellation_rows
+from models import Game as GameModel, RoomBlock as RoomBlockModel
+from mailer import send_cancellation_emails
+from notifications import CancellationNotice, build_cancellation_notice, build_cancellation_rows
 import store
 from store import GAMES, ROOMS, db_lock, query_games, room_has_games
 
@@ -209,6 +210,7 @@ def list_room_bookings(
 def create_room_block(
     payload: RoomBlockCreate,
     response: Response,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     room_id: str = Path(..., pattern=r"^room_\d+$", description="Ідентифікатор кімнати"),
 ):
@@ -219,6 +221,7 @@ def create_room_block(
     start_db = start.replace(tzinfo=None)
     end_db = end.replace(tzinfo=None)
     cancelled_game_ids = []
+    cancellation_notices: List[CancellationNotice] = []
 
     with db_lock:
         db = store.SessionLocal()
@@ -243,13 +246,9 @@ def create_room_block(
                 and start < as_utc(game.starts_at) + timedelta(minutes=game.duration_minutes)
             ]
             for game in overlapping_games:
-                player_ids = [
-                    player_id
-                    for (player_id,) in db.query(EnrollmentModel.player_id)
-                    .filter(EnrollmentModel.game_id == game.id)
-                    .all()
-                ]
-                db.add_all(build_cancellation_rows(game.id, game.title, player_ids))
+                notice = build_cancellation_notice(db, game)
+                cancellation_notices.append(notice)
+                db.add_all(build_cancellation_rows(game.id, game.title, notice.recipient_user_ids))
                 cancelled_game_ids.append(game.id)
                 db.delete(game)
 
@@ -263,6 +262,12 @@ def create_room_block(
 
     for game_id in cancelled_game_ids:
         GAMES.invalidate(game_id)
+    if cancellation_notices:
+        background_tasks.add_task(
+            send_cancellation_emails,
+            cancellation_notices,
+            "Кімнату заблоковано на цей період",
+        )
     response.headers["Location"] = f"/api/v1/rooms/{room_id}/blocks/{result.id}"
     return result
 

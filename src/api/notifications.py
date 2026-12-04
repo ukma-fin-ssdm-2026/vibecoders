@@ -1,18 +1,28 @@
-"""Сповіщення гравців про скасування гри (FR-011).
+"""Сповіщення гравців про скасування гри (FR-011)."""
 
-Сповіщення зберігаються в таблиці ``notifications`` (див. models.Notification), тому не зникають
-після перезапуску сервера. Фактичну відправку листа (SMTP, Notification Service у high-level-design.md)
-буде додано пізніше.
-"""
-
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Iterable, List, Optional
 
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 import db
-from models import Notification as NotificationModel
+from models import (
+    Enrollment as EnrollmentModel,
+    Game as GameModel,
+    Notification as NotificationModel,
+    User as UserModel,
+)
 from schemas import Player
+
+
+@dataclass(frozen=True)
+class CancellationNotice:
+    game_title: str
+    starts_at: datetime
+    recipient_user_ids: tuple[str, ...]
+    recipient_emails: tuple[str, ...]
 
 
 class Notification(BaseModel):
@@ -32,6 +42,22 @@ def _to_schema(row: NotificationModel) -> Notification:
         message=row.message,
         created_at=row.created_at.replace(tzinfo=timezone.utc),
         is_read=bool(row.is_read),
+    )
+
+
+def build_cancellation_notice(session: Session, game: GameModel) -> CancellationNotice:
+    players = (
+        session.query(UserModel.id, UserModel.email)
+        .join(EnrollmentModel, EnrollmentModel.player_id == UserModel.id)
+        .filter(EnrollmentModel.game_id == game.id)
+        .order_by(EnrollmentModel.id)
+        .all()
+    )
+    return CancellationNotice(
+        game_title=game.title,
+        starts_at=game.starts_at,
+        recipient_user_ids=tuple(player_id for player_id, _ in players),
+        recipient_emails=tuple(email for _, email in players),
     )
 
 

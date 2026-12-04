@@ -103,6 +103,12 @@
 | `PASSWORD_SALT` | небезпечне dev-значення | Сіль для хешування паролів. У development відсутність змінної логується; у production без неї застосунок не стартує. Зберігайте одне значення між перезапусками: зміна солі інвалідує наявні хеші |
 | `MASTER_TOKEN`, `PLAYER_TOKEN`, `OWNER_TOKEN` | `master-token`, `player-token`, `owner-token` | Демо-токени |
 | `API_CORS_ORIGINS` | `https://ukma-fin-ssdm-2026.github.io` | Дозволені origin для Swagger UI на GitHub Pages, через кому |
+| `SMTP_ENABLED` | `false` | Увімкнути надсилання листів після скасування гри або блокування періоду кімнати |
+| `SMTP_HOST`, `SMTP_PORT` | порожнє значення, `587` | SMTP-сервер і порт; для порту 587 використовується STARTTLS |
+| `SMTP_USER`, `SMTP_PASSWORD` | порожнє значення | Облікові дані SMTP; задаються разом, пароль не журналюється |
+| `SMTP_FROM` | порожнє значення | Адреса відправника листів |
+
+Для Render значення `SMTP_*`, зокрема пароль, задаються в environment variables налаштувань сервісу, а не зберігаються в репозиторії. SMTP має бути ввімкнений окремо через `SMTP_ENABLED=true`.
 
 ### Запуск у Docker
 
