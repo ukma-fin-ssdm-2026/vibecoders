@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Додано ручний workflow `Flaky tests` для повторного запуску тестів і звітування про нестабільні результати.
 - Bounded retries with exponential backoff and full jitter for idempotent credentials lookup in `resilience.py` and `store.py`.
 - Reliability test suite covering backoff, full jitter bounds, and fast fail HTTP 503 response (`test_reliability_retry.py`).
+- SMTP-листи записаним гравцям при скасуванні гри та автоматичному скасуванні перетинних ігор через блокування кімнати: конфігурація через `SMTP_*`, вимкнені за замовчуванням (`SMTP_ENABLED=false`); збій пошти не відкочує операцію.
 
 ### Fixed
 
