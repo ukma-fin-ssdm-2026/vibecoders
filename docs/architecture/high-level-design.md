@@ -5,15 +5,15 @@
 
 ## 2. Основні компоненти
 - **Web Client:** Статичні HTML-сторінки та `src/api/web/app.js`; браузер взаємодіє з API через Fetch.
-- **Backend (FastAPI Monolith):** `routes/auth.py`, `routes/games.py`, `routes/rooms.py`, `routes/users.py`, `routes/notifications.py` і `routes/health.py` реалізують ендпоінти. `security.py` перевіряє Bearer-токени та ролі; `resilience.py` повторює окремі тимчасові помилки SQLite; `store.py` надає доступ до даних через SQLAlchemy і сумісні проксі. Кімнати створюються seed-даними; `RoomPatch` змінює лише `is_blocked`, тож редагування назви й місткості без передеплою не реалізоване (MAINT-001).
+- **Backend (FastAPI Monolith):** `routes/auth.py`, `routes/games.py`, `routes/rooms.py`, `routes/users.py`, `routes/notifications.py` і `routes/health.py` реалізують ендпоінти. `security.py` перевіряє Bearer-токени та ролі; `resilience.py` повторює окремі тимчасові помилки SQLite; `store.py` надає доступ до даних через SQLAlchemy і сумісні проксі; `mailer.py` відповідає за SMTP-листи. Кімнати створюються seed-даними; `RoomPatch` змінює лише `is_blocked`, тож редагування назви й місткості без передеплою не реалізоване (MAINT-001).
 - **Database:** SQLite через SQLAlchemy (`db.py`, `models.py`). MySQL — цільова архітектура, не поточна реалізація.
 - **Розгортання:** `render.yaml` задає вебсервіс із Docker на Render; `Dockerfile` визначає Python-образ і запуск Uvicorn. Nginx і окремий Configuration Manager у репозиторії не реалізовані.
-- **Сповіщення:** внутрішні сповіщення зберігаються в БД і доступні через API. Відправка листів через зовнішній SMTP-сервер не реалізована; це цільова інтеграція.
+- **Сповіщення:** внутрішні сповіщення зберігаються в БД і доступні через API. Після commit скасування гри або блокування періоду кімнати надсилаються листи записаним гравцям через SMTP; відправка вмикається змінною `SMTP_ENABLED` і за замовчуванням вимкнена.
 
 ## 3. Інтерфейси взаємодії
 - **Browser ↔ API:** `app.js` виконує Fetch-запити до `/api/v1`, передає JSON і для захищених операцій додає `Authorization: Bearer <token>`.
 - **API ↔ Database:** Моделі та запити проходять через SQLAlchemy до SQLite.
-- **Game operations ↔ Notifications:** внутрішній код створює записи сповіщень у БД; передавання листів через SMTP не реалізоване.
+- **Game operations ↔ Notifications:** внутрішній код створює записи сповіщень у БД, а після commit додає відправлення листів через SMTP до `BackgroundTasks`, якщо `SMTP_ENABLED=true`.
 - **Deployment:** `render.yaml` задає вебсервіс із Docker на Render, а `Dockerfile` описує образ і команду запуску. Nginx у репозиторії не налаштований.
 
 ## 4. Діаграма компонентів
@@ -25,3 +25,4 @@
 ## Використання ШІ
 - Розділи 1–3 актуалізовано за допомогою ШІ; описи модулів і взаємодії звірено з кодом API, `src/api/web/app.js`, `Dockerfile` та `render.yaml`.
 - Посилання на фактичне архітектурне рішення звірено з ADR-005. Розділ «Поточний стан реалізації» залишено без змін.
+- Опис SMTP оновлено за допомогою ШІ та звірено з `mailer.py`, `routes/games.py`, `routes/rooms.py` і тестами; відправка лишається вимкненою, доки не задано `SMTP_ENABLED=true`.

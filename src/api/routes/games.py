@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Path, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Path, Query, Response
 
 from errors import ApiError, error_docs
+from mailer import send_cancellation_emails
 from schemas import (
     Game,
     GameBase,
@@ -195,11 +196,17 @@ def patch_game(payload: GamePatch, user: CurrentUser, game_id: str = GameId):
     ),
     responses=error_docs(400, 401, 403, 404),
 )
-def delete_game(user: CurrentUser, game_id: str = GameId):
+def delete_game(background_tasks: BackgroundTasks, user: CurrentUser, game_id: str = GameId):
     with db_lock:
         record = get_game_or_404(game_id)
         ensure_can_manage(record, user.id, user.role)
-        delete_game_with_notifications(game_id)
+        notice = delete_game_with_notifications(game_id)
+    if notice is not None and notice.recipient_emails:
+        background_tasks.add_task(
+            send_cancellation_emails,
+            [notice],
+            "Гру скасовано майстром або власником клубу",
+        )
     return Response(status_code=204)
 
 
