@@ -17,99 +17,139 @@ Browser -> API : POST /api/v1/games\nJSON + Authorization: Bearer <token>
 activate API
 
 API -> Security : CurrentUser dependency
-Security -> Store : Перевірити токен, користувача та блокування
-Store -> Database : Зчитати токен і користувача
-Database --> Store : Дані автентифікації
-Store --> Security : Користувач або помилка
-alt Токен відсутній або недійсний, чи акаунт заблокований
-  Security --> API : 401 UNAUTHORIZED або 403 USER_BLOCKED
-  API --> Browser : 401/403 JSON error
-else Токен чинний, акаунт активний
-  Security --> API : CurrentUser
+alt credentials відсутні
+  Security --> API : 401 UNAUTHORIZED
+  API --> Browser : 401 JSON error
+else credentials передані
+  Security -> Store : credentials.credentials in TOKENS
+  Store -> Database : Знайти Token за значенням токена
+  Database --> Store : Токен знайдено або відсутній
+  Store --> Security : Результат перевірки
+  alt Токен відсутній
+    Security --> API : 401 UNAUTHORIZED
+    API --> Browser : 401 JSON error
+  else Токен знайдено
+    Security -> Store : TOKENS[credentials.credentials]
+    Store -> Database : Знайти Token за значенням токена
+    Database --> Store : Token.user_id
+    Store --> Security : user_id
+    Security -> Store : is_user_blocked(user_id)
+    Store -> Database : Знайти User та перевірити is_blocked
+    Database --> Store : User заблокований або відсутній
+    Store --> Security : blocked
+    alt Користувач заблокований або відсутній
+      Security --> API : 403 USER_BLOCKED
+      API --> Browser : 403 JSON error
+    else Користувач активний
+      Security -> Store : USERS[user_id]
+      Store -> Database : Знайти User за id
+      Database --> Store : User
+      Store --> Security : User
+      Security --> API : CurrentUser
 
-  API -> Games : create_game(payload, response, user)
-  Games -> Security : require_roles(master, owner)
-  alt Роль не дозволена
-    Security --> Games : 403 FORBIDDEN
-    Games --> API : ApiError
-    API --> Browser : 403 JSON error
-  else Роль дозволена
-    Games -> Lock : acquire db_lock
-    activate Lock
-    Games -> Games : ensure_schedule_is_valid(payload, master_id)
-    Games -> Store : ROOMS.get(room_id)
-    Store -> Database : Знайти кімнату
-    Database --> Store : Room або відсутня
-    Store --> Games : Room або відсутня
+      API -> Games : create_game(payload, response, user)
+      Games -> Security : require_roles(master, owner)
+      alt Роль не дозволена
+        Security --> Games : 403 FORBIDDEN
+        Games --> API : ApiError
+        API --> Browser : 403 JSON error
+      else Роль дозволена
+        Games -> Lock : Увійти в db_lock
+        activate Lock
+        Games -> Games : ensure_schedule_is_valid(payload, master_id)
+        Games -> Store : ROOMS.get(room_id)
+        Store -> Database : Знайти кімнату за id
+        Database --> Store : Room або відсутня
+        Store --> Games : Room або відсутня
 
-    alt Кімнату не знайдено
-      Games --> API : 404 ROOM_NOT_FOUND
-      deactivate Lock
-      API --> Browser : 404 JSON error
-    else Кімнату знайдено
-      Games -> Games : Перевірити room.is_blocked
-      alt Кімната заблокована
-        Games --> API : 409 ROOM_BLOCKED
-        deactivate Lock
-        API --> Browser : 409 JSON error
-      else Кімната доступна
-        Games -> Store : find_room_block(room_id, starts_at, duration)
-        Store -> Database : Знайти перетин RoomBlock
-        Database --> Store : Блокування або відсутнє
-        Store --> Games : Результат
-
-        alt Період заблокований
-          Games --> API : 409 ROOM_BLOCKED
+        alt Кімнату не знайдено
+          Games --> API : ApiError(404, ROOM_NOT_FOUND)
           deactivate Lock
-          API --> Browser : 409 JSON error
-        else Період доступний
-          Games -> Games : Перевірити max_players <= room.capacity
-          alt Ліміт перевищує місткість
-            Games --> API : 409 ROOM_CAPACITY_EXCEEDED
+          API --> Browser : 404 JSON error
+        else Кімнату знайдено
+          Games -> Games : Перевірити room.is_blocked
+          alt Кімната заблокована
+            Games --> API : ApiError(409, ROOM_BLOCKED)
             deactivate Lock
             API --> Browser : 409 JSON error
-          else Місткість достатня
-            Games -> Store : find_busy_game(..., room_id)
-            Store -> Database : Знайти гру-перетин у кімнаті
-            Database --> Store : Гра-конфлікт або відсутня
+          else Кімната доступна
+            Games -> Store : find_room_block(room_id, starts_at, duration)
+            Store -> Database : Знайти перетин RoomBlock
+            Database --> Store : Блокування або відсутнє
             Store --> Games : Результат
 
-            alt Кімната зайнята
-              Games --> API : 409 ROOM_BUSY
+            alt Період заблокований
+              Games --> API : ApiError(409, ROOM_BLOCKED)
               deactivate Lock
               API --> Browser : 409 JSON error
-            else Кімната вільна
-              Games -> Store : find_busy_game(..., master_id)
-              Store -> Database : Знайти гру-перетин майстра
-              Database --> Store : Гра-конфлікт або відсутня
-              Store --> Games : Результат
-
-              alt Майстер зайнятий
-                Games --> API : 409 MASTER_BUSY
+            else Період доступний
+              Games -> Games : Перевірити max_players <= room.capacity
+              alt Ліміт перевищує місткість
+                Games --> API : ApiError(409, ROOM_CAPACITY_EXCEEDED)
                 deactivate Lock
                 API --> Browser : 409 JSON error
-              else Час доступний
-                Games -> Store : next_game_id()
-                Store -> Database : Зчитати наявні id ігор
-                Database --> Store : id
-                Store --> Games : Наступний game_id
-
-                Games -> Store : GAMES[game_id] = GameRecord
-                Store -> Database : Зберегти гру
-                Database --> Store : Commit
-                Games -> Store : ENROLLMENTS[game_id] = []
-                Store -> Database : Видалити записи гри, якщо вони є
-                Database --> Store : Commit
+              else Місткість достатня
+                Games -> Store : find_busy_game(..., room_id)
+                Store -> Lock : Повторно увійти в db_lock (RLock)
+                activate Lock
+                Store -> Database : Знайти ігри кімнати
+                Database --> Store : Ігри кімнати
+                Store -> Store : Перевірити перетин часу
+                Store -> Lock : Вийти з вкладеного db_lock
                 deactivate Lock
+                Store --> Games : Гра-конфлікт або None
 
-                Games -> Games : Додати Location header
-                Games -> Store : to_game(record)
-                Store -> Database : Порахувати записи гравців
-                Database --> Store : current_players
-                Store --> Games : Game response
-                Games --> API : Game response
-                API --> Browser : 201 Created, JSON Game, Location
-                Browser --> User : Показати створену гру
+                alt Кімната зайнята
+                  Games --> API : ApiError(409, ROOM_BUSY)
+                  deactivate Lock
+                  API --> Browser : 409 JSON error
+                else Кімната вільна
+                  Games -> Store : find_busy_game(..., master_id)
+                  Store -> Lock : Повторно увійти в db_lock (RLock)
+                  activate Lock
+                  Store -> Database : Знайти ігри майстра
+                  Database --> Store : Ігри майстра
+                  Store -> Store : Перевірити перетин часу
+                  Store -> Lock : Вийти з вкладеного db_lock
+                  deactivate Lock
+                  Store --> Games : Гра-конфлікт або None
+
+                  alt Майстер зайнятий
+                    Games --> API : ApiError(409, MASTER_BUSY)
+                    deactivate Lock
+                    API --> Browser : 409 JSON error
+                  else Час доступний
+                    Games -> Store : next_game_id()
+                    Store -> Store : next(_game_sequence)
+                    Store -> Database : Зчитати id наявних ігор
+                    Database --> Store : Список id
+                    Store -> Store : Обчислити перший вільний id
+                    Store --> Games : game_id
+
+                    Games -> Store : GAMES[game_id] = GameRecord
+                    Store -> Database : Знайти Game за id
+                    Database --> Store : Рядок відсутній
+                    Store -> Database : Додати Game та commit
+                    Database --> Store : Commit
+                    Store --> Games : Гру збережено
+                    Games -> Store : ENROLLMENTS[game_id] = []
+                    Store -> Database : Видалити записи гри та commit
+                    Database --> Store : Commit
+                    Store --> Games : Записи очищено
+                    deactivate Lock
+
+                    Games -> Games : Додати Location header
+                    Games -> Store : to_game(record)
+                    Store -> Store : ENROLLMENTS.get(record.id, [])
+                    Store -> Database : Зчитати записи гри
+                    Database --> Store : Enrollment rows
+                    Store -> Store : Побудувати Game з current_players
+                    Store --> Games : Game response
+                    Games --> API : Game response
+                    API --> Browser : 201 Created, JSON Game, Location
+                    Browser --> User : Показати створену гру
+                  end
+                end
               end
             end
           end
