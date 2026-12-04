@@ -47,7 +47,7 @@ def time_overlap(start_a: datetime, minutes_a: int, start_b: datetime, minutes_b
 | `test_next_free_start.py` (зокрема `test_back_to_back_games_are_skipped_until_a_free_slot`) | пошук найближчого вільного слота | **зависає**: файл не завершується за 60 с |
 | `test_games_routes.py::test_create_game_starting_exactly_when_room_frees_up_is_allowed` | API приймає гру, що починається в момент звільнення кімнати | падає |
 
-З поточним кодом (строгі `<`) усі ці тести проходять у повному наборі: 291 пройшли, 1 xfailed.
+У повному наборі на момент історичного запису (до виправлення D-1 у PR #246) усі ці тести проходили: 291 пройшли, 1 xfailed; xfail стосувався D-1.
 
 ### Висновок
 
