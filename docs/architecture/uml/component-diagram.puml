@@ -1,41 +1,29 @@
 @startuml
 skinparam componentStyle uml2
+left to right direction
 
-package "Frontend Layer" {
-  component "Web Client (Jinja2 + HTMX)" as Client
-}
+component "Браузер\nСтатичні HTML + app.js" as Browser
 
-node "Cloud Infrastructure (Nginx/Reverse Proxy)" as Cloud {
-  package "Backend System (FastAPI Monolith)" {
-    component "Auth Controller" as Auth
-    component "Security & Hashing\nModule" as Sec
-    component "Configuration\nManager" as Conf
-    component "Game Management\nService" as GameSvc
-    component "Room Booking\nService" as RoomSvc
-    component "Notification Service" as NotifSvc
+package "FastAPI monolith" as API {
+  package "routes/" as Routes {
+    component "auth.py" as Auth
+    component "games.py" as Games
+    component "rooms.py" as Rooms
+    component "users.py" as Users
+    component "notifications.py" as Notifications
+    component "health.py" as Health
   }
+  component "security.py" as Security
+  component "resilience.py" as Resilience
+  component "store.py" as Store
 }
 
-database "Relational DB (MySQL)" as DB
-cloud "External SMTP Server" as SMTP
+database "SQLite\nSQLAlchemy" as Database
 
-Client --> Cloud : HTTPS (HTMX AJAX)
-Cloud --> Auth : Маршрутизація трафіку
-Auth --> Sec : Хешування паролів, ліміт невдалих входів\n(SEC-001, SEC-003)
-Auth --> DB : SQL (користувачі, сесії)
-Sec --> DB : SQL (лічильник невдалих входів)
-Auth --> GameSvc : Виклик функції
-Auth --> RoomSvc : Виклик функції
-RoomSvc --> Conf : Налаштування кімнат (MAINT-001)
-GameSvc --> DB : SQL (читання/запис)
-RoomSvc --> DB : SQL (транзакції бронювання)
-Auth --> Client : Повертає HTML-фрагменти
-
-GameSvc --> NotifSvc : Тригер сповіщення (FR-011)
-NotifSvc --> SMTP : Лист гравцю про скасування гри (SMTP + TLS)
-
-note right of DB
-  Гарантує ACID транзакції
-  для уникнення овербукінгу кімнат
-end note
+Browser --> API : Fetch JSON /api/v1\nAuthorization: Bearer
+API --> Browser : Статичні файли /app/
+Routes --> Security : Токен і перевірка ролей
+Routes --> Store : Читання та запис даних
+Store --> Resilience : Повтор тимчасових помилок БД
+Store --> Database : SQLAlchemy ORM
 @enduml
