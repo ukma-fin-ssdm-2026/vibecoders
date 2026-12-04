@@ -428,7 +428,7 @@ timer = setTimeout(function () { timedOut = true; controller.abort(); }, App.API
 
 Також є тести на видалення неіснуючої гри (`delete_game_with_notifications` без помилки і без сповіщень), на читання `DB_TIMEOUT_SECONDS` з середовища і на передачу тайм-ауту в `create_engine`.
 
-Після розширення тестів у PR #212 повний локальний прогін на Python 3.13.7 дав 351 passed, 1 xfailed і 96,64 % coverage (поріг 95 %); reliability suite — 54 passed. Перевірки Black, Flake8, Bandit і простежуваності проходять. Окремий job `reliability-tests` запускає весь каталог `src/api/tests/reliability/`. Наявний зелений прогін job у PR #213 — [GitHub Actions run 42996166588](https://github.com/ukma-fin-ssdm-2026/vibecoders/actions/runs/42996166588) — містить попередні 43 тести, до перенесення тестів R-10/R-11. Після merge PR #212 job підхопить усі 54 тести. Після merge у `main` job `reliability-tests` пройшов усі 54 тести надійності: [GitHub Actions run 43039990841](https://github.com/ukma-fin-ssdm-2026/vibecoders/actions/runs/43039990841).
+Після розширення тестів у PR #212 повний локальний прогін на Python 3.13.7 дав 351 passed, 1 xfailed і 96,64 % coverage (поріг 95 %; історичний стан до виправлення D-1 у PR #246, де xfail було знято); reliability suite — 54 passed. Перевірки Black, Flake8, Bandit і простежуваності проходять. Окремий job `reliability-tests` запускає весь каталог `src/api/tests/reliability/`. Наявний зелений прогін job у PR #213 — [GitHub Actions run 42996166588](https://github.com/ukma-fin-ssdm-2026/vibecoders/actions/runs/42996166588) — містить попередні 43 тести, до перенесення тестів R-10/R-11. Після merge PR #212 job підхопить усі 54 тести. Після merge у `main` job `reliability-tests` пройшов усі 54 тести надійності: [GitHub Actions run 43039990841](https://github.com/ukma-fin-ssdm-2026/vibecoders/actions/runs/43039990841).
 
 **Перевірка «тест справді ловить помилку».** Тести без нових імен у коді (обробка помилки, 503, блокування) запускали проти коду до виправлень: 7 з 8 падають, проходить лише `test_parallel_enroll_and_unenroll...`. Це чесно сказати: гонка залежить від таймінгу, тож цей тест лише димовий. Детерміновану перевірку В дає тест із утримуваним `db_lock`. Тести атомарності (А, Б) на старому коді не запускаються, бо звертаються до нових функцій, тому на старому коді ми відтворили збої вручну: блокування кімнати дало 500, `game_1` видалена, блокування створене, сповіщень 0; видалення гри дало 500, гра існує, сповіщення для `user_2` уже створене.
 
@@ -472,7 +472,7 @@ timer = setTimeout(function () { timedOut = true; controller.abort(); }, App.API
 | `test_health_recovers_after_database_outage` | після зникнення збою статус знову `healthy` без перезапуску |
 | `test_health_does_not_hide_programming_errors` | непередбачений виняток не маскується під «нездоровий» стан, а дає 500 |
 
-Без підключеного маршруту всі 6 тестів падають. Повний набір після розширення PR #212: 351 пройдено, 1 xfail, покриття 96,64 % (поріг CI 95 %), `black`, `flake8`, `bandit` і перевірка простежуваності проходять.
+Без підключеного маршруту всі 6 тестів падають. Повний набір після розширення PR #212: 351 пройдено, 1 xfail (історичний стан до виправлення D-1 у PR #246), покриття 96,64 % (поріг CI 95 %), `black`, `flake8`, `bandit` і перевірка простежуваності проходять.
 
 **Пояснення у відео:** потрібно, щоб хоча б один учасник команди розповів у своєму відео, що саме зроблено і як воно працює (за умовою бонуса).
 
