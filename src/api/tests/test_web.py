@@ -282,6 +282,18 @@ def test_web_game_player_list_role_access(client, player_headers):
 
 
 @pytest.mark.technical
+def test_web_game_enroll_shows_single_banner(client):
+    response = client.get("/app/game.html")
+    assert response.status_code == 200
+    html = response.text
+    assert 'id="enrolled-alert"' in html
+    assert 'id="status-message"' in html
+    assert "showStatus('Ви записані на гру')" not in html
+    assert "showStatus('Ви вже записані на цю гру')" not in html
+    assert "if (isEnrolled) {\n          showStatus(null);" in html or "if (isEnrolled) {\r\n          showStatus(null);" in html
+
+
+@pytest.mark.technical
 def test_web_calendar_room_filter_uses_room_id(client):
     response = client.get("/app/calendar.html")
     assert response.status_code == 200
