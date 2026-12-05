@@ -1101,6 +1101,157 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/users/me/avatar:
+    post:
+      tags:
+      - Users
+      summary: Завантажити власний аватар
+      description: Приймає PNG, JPEG або WebP до 1 МБ; формат визначається за сигнатурою
+        файлу.
+      operationId: upload_my_avatar
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_my_avatar'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Некоректні вхідні дані: не пройшли валідацію'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Відсутній або недійсний токен доступу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав для цієї дії
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Розмір файлу перевищує дозволений ліміт
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Тип файлу не підтримується
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+    delete:
+      tags:
+      - Users
+      summary: Видалити власний аватар
+      description: Видаляє аватар поточного користувача; якщо його немає, повертає
+        404.
+      operationId: delete_my_avatar
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Відсутній або недійсний токен доступу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав для цієї дії
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/users/{user_id}/avatar:
+    get:
+      tags:
+      - Users
+      summary: Отримати аватар користувача
+      description: Аватар доступний лише самому користувачу або власнику клубу.
+      operationId: get_user_avatar
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^user_\d+$
+          description: Ідентифікатор користувача
+          title: User Id
+        description: Ідентифікатор користувача
+      responses:
+        '200':
+          description: Вміст аватара з MIME-типом image/png, image/jpeg або image/webp.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        '400':
+          description: 'Некоректні вхідні дані: не пройшли валідацію'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Відсутній або недійсний токен доступу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав для цієї дії
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/users/{user_id}:
     get:
       tags:
@@ -1217,6 +1368,16 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
+    Body_upload_my_avatar:
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_upload_my_avatar
     Booking:
       properties:
         game_id:
