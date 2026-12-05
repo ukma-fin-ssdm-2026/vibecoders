@@ -1,5 +1,7 @@
 from datetime import datetime
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from typing import Optional
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from db import Base
@@ -30,6 +32,10 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(ROLE_LENGTH), nullable=False)
     contacts: Mapped[str] = mapped_column(String(CONTACTS_LENGTH), nullable=True)
     avatar_url: Mapped[str] = mapped_column(String(URL_LENGTH), nullable=True)
+    avatar: Mapped[Optional[bytes]] = mapped_column(
+        LargeBinary().with_variant(mysql.MEDIUMBLOB(), "mysql"), nullable=True
+    )
+    avatar_mime: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
     failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime] = mapped_column(DATETIME_TYPE, nullable=True)

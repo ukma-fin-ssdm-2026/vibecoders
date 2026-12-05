@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from alembic import command
 
 import db
 import main
@@ -11,6 +12,10 @@ from models import Enrollment, Game, Room, RoomBlock, Token, User
 @pytest.mark.technical
 def test_seed_restores_missing_entities_without_overwriting_existing_data(monkeypatch):
     monkeypatch.setattr(seed, "SessionLocal", db.SessionLocal)
+    config = db.alembic_config()
+    with db.engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.stamp(config, "head")
 
     session = db.SessionLocal()
     try:

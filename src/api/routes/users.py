@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+from typing import Optional
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, File, Path, Query, Response, UploadFile
 
 from errors import ApiError, error_docs
 from models import Enrollment as EnrollmentModel, Game as GameModel, User as UserModel
@@ -19,6 +20,17 @@ import store
 from store import set_user_blocked
 
 router = APIRouter(prefix="/api/v1/users", tags=["Users"])
+MAX_AVATAR_SIZE = 1024 * 1024
+
+
+def avatar_mime_type(content: bytes) -> Optional[str]:
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 def as_utc(value: datetime) -> datetime:
@@ -132,6 +144,102 @@ def patch_my_profile(payload: UserProfilePatch, user: CurrentUser):
         db.refresh(target)
         store.USERS.invalidate(user.id)
         return user_details(db, target)
+    finally:
+        db.close()
+
+
+@router.post(
+    "/me/avatar",
+    status_code=204,
+    summary="Завантажити власний аватар",
+    description="Приймає PNG, JPEG або WebP до 1 МБ; формат визначається за сигнатурою файлу.",
+    responses=error_docs(400, 401, 403, 404, 413, 415),
+)
+def upload_my_avatar(user: CurrentUser, file: UploadFile = File(...)):
+    content = file.file.read(MAX_AVATAR_SIZE + 1)
+    if len(content) > MAX_AVATAR_SIZE:
+        raise ApiError(413, "PAYLOAD_TOO_LARGE", "Розмір аватара не може перевищувати 1 МБ")
+    mime_type = avatar_mime_type(content)
+    if mime_type is None:
+        raise ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "Підтримуються лише PNG, JPEG і WebP")
+
+    db = store.SessionLocal()
+    try:
+        target = db.query(UserModel).filter(UserModel.id == user.id).first()
+        if target is None:
+            raise ApiError(404, "USER_NOT_FOUND", "Профіль користувача не знайдено")
+        target.avatar = content
+        target.avatar_mime = mime_type
+        db.commit()
+        store.USERS.invalidate(user.id)
+        return Response(status_code=204)
+    finally:
+        db.close()
+
+
+@router.get(
+    "/{user_id}/avatar",
+    response_class=Response,
+    summary="Отримати аватар користувача",
+    description="Аватар доступний лише самому користувачу або власнику клубу.",
+    responses={
+        **error_docs(400, 401, 403, 404),
+        200: {
+            "description": "Вміст аватара з MIME-типом image/png, image/jpeg або image/webp.",
+            "content": {
+                "image/png": {"schema": {"type": "string", "format": "binary"}},
+                "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+                "image/webp": {"schema": {"type": "string", "format": "binary"}},
+            },
+            "headers": {
+                "X-Content-Type-Options": {"schema": {"type": "string"}},
+                "Cache-Control": {"schema": {"type": "string"}},
+            },
+        },
+    },
+)
+def get_user_avatar(
+    user: CurrentUser,
+    user_id: str = Path(..., pattern=r"^user_\d+$", description="Ідентифікатор користувача"),
+):
+    if user.role != UserRole.owner and user.id != user_id:
+        raise ApiError(403, "FORBIDDEN", "Переглядати аватар може лише власник клубу або сам користувач")
+    db = store.SessionLocal()
+    try:
+        target = db.query(UserModel).filter(UserModel.id == user_id).first()
+        if target is None:
+            raise ApiError(404, "USER_NOT_FOUND", f"Користувача {user_id} не знайдено")
+        if target.avatar is None or target.avatar_mime is None:
+            raise ApiError(404, "AVATAR_NOT_FOUND", "Аватар користувача не знайдено")
+        return Response(
+            content=target.avatar,
+            media_type=target.avatar_mime,
+            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private"},
+        )
+    finally:
+        db.close()
+
+
+@router.delete(
+    "/me/avatar",
+    status_code=204,
+    summary="Видалити власний аватар",
+    description="Видаляє аватар поточного користувача; якщо його немає, повертає 404.",
+    responses=error_docs(401, 403, 404),
+)
+def delete_my_avatar(user: CurrentUser):
+    db = store.SessionLocal()
+    try:
+        target = db.query(UserModel).filter(UserModel.id == user.id).first()
+        if target is None:
+            raise ApiError(404, "USER_NOT_FOUND", "Профіль користувача не знайдено")
+        if target.avatar is None or target.avatar_mime is None:
+            raise ApiError(404, "AVATAR_NOT_FOUND", "Аватар користувача не знайдено")
+        target.avatar = None
+        target.avatar_mime = None
+        db.commit()
+        store.USERS.invalidate(user.id)
+        return Response(status_code=204)
     finally:
         db.close()
 
