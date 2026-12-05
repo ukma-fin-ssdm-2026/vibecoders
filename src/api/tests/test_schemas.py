@@ -143,10 +143,15 @@ def test_pagination_limit_boundaries():
         Pagination(limit=101, offset=0, total=0, has_more=False)
 
 
-@pytest.mark.requirement("US-003")
-def test_room_patch_requires_boolean_and_forbids_extra():
+@pytest.mark.requirement("US-003", "MAINT-001")
+def test_room_patch_accepts_partial_fields_and_forbids_extra():
     assert RoomPatch(is_blocked=True).is_blocked is True
+    patch_with_name = RoomPatch(is_blocked=True, name="  Нова  ", capacity=3)
+    assert (patch_with_name.name, patch_with_name.capacity) == ("Нова", 3)
+    assert RoomPatch(capacity=2).model_dump(exclude_unset=True) == {"capacity": 2}
     with pytest.raises(ValidationError):
         RoomPatch()
     with pytest.raises(ValidationError):
-        RoomPatch(is_blocked=True, name="x")
+        RoomPatch(is_blocked=True, title="зайве поле")
+    with pytest.raises(ValidationError):
+        RoomPatch(name=None)

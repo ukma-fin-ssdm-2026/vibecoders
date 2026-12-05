@@ -70,8 +70,7 @@ vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
 @pytest.mark.technical
 @needs_node
 def test_show_error_409_renders_server_message_and_details():
-    result = run_node(
-        """
+    result = run_node("""
 (async () => {
   const payload = {
     error: {
@@ -94,8 +93,7 @@ def test_show_error_409_renders_server_message_and_details():
     detailText: container.children[1].children[0].children[0].textContent
   }));
 })();
-"""
-    )
+""")
 
     assert result["display"] == "block"
     assert result["messageText"] == "Кімната зайнята"
@@ -147,8 +145,7 @@ def test_show_error_429_and_503_with_and_without_retry_after(status, retry_after
 @pytest.mark.technical
 @needs_node
 def test_show_error_timeout_via_abortable_fetch():
-    result = run_node(
-        """
+    result = run_node("""
 (async () => {
   const { app } = load({ fetch: (url, opts) => abortable(opts) });
   app.API_TIMEOUT_MS = 20;
@@ -166,8 +163,7 @@ def test_show_error_timeout_via_abortable_fetch():
     text: container.children[0].textContent
   }));
 })();
-"""
-    )
+""")
 
     assert result["caughtCode"] == "TIMEOUT"
     assert result["display"] == "block"
@@ -177,8 +173,7 @@ def test_show_error_timeout_via_abortable_fetch():
 @pytest.mark.technical
 @needs_node
 def test_show_error_network_error_is_distinct_from_timeout():
-    result = run_node(
-        """
+    result = run_node("""
 (async () => {
   const { app } = load({
     fetch: async () => { throw new Error('ECONNREFUSED'); }
@@ -197,8 +192,7 @@ def test_show_error_network_error_is_distinct_from_timeout():
     text: container.children[0].textContent
   }));
 })();
-"""
-    )
+""")
 
     assert result["caughtCode"] == "NETWORK_ERROR"
     assert result["display"] == "block"
@@ -249,8 +243,7 @@ def test_api_401_redirects_and_clears_session_only_when_session_exists(has_sessi
 @pytest.mark.technical
 @needs_node
 def test_show_error_null_hides_and_clears_container():
-    result = run_node(
-        """
+    result = run_node("""
 (() => {
   const { app } = load({});
   const container = makeElement('div');
@@ -266,8 +259,7 @@ def test_show_error_null_hides_and_clears_container():
     firstChild: container.firstChild
   }));
 })();
-"""
-    )
+""")
 
     assert result["shownDisplay"] == "block"
     assert result["shownChildren"] == 1

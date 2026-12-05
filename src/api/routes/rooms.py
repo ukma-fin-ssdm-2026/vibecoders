@@ -23,7 +23,7 @@ from models import Game as GameModel, RoomBlock as RoomBlockModel
 from mailer import send_cancellation_emails
 from notifications import CancellationNotice, build_cancellation_notice, build_cancellation_rows
 import store
-from store import GAMES, ROOMS, db_lock, query_games, room_has_games
+from store import GAMES, ROOMS, db_lock, max_players_in_room, query_games, room_has_games
 
 router = APIRouter(prefix="/api/v1/rooms", tags=["Rooms"])
 
@@ -306,10 +306,11 @@ def delete_room_block(
 @router.patch(
     "/{room_id}",
     response_model=Room,
-    summary="Заблокувати або розблокувати кімнату",
+    summary="Змінити кімнату: назву, місткість, блокування",
     description=(
-        "Доступно лише власнику клубу. Заблокувати кімнату, у якій є ігри, не можна: "
-        "спочатку їх потрібно видалити (409)."
+        "Доступно лише власнику клубу. Передайте хоча б одне з полів name, capacity, is_blocked; "
+        "решта лишається без змін. Заблокувати кімнату, у якій є ігри, не можна (409). "
+        "Зменшити місткість нижче max_players будь-якої гри в кімнаті теж не можна (409)."
     ),
     responses=error_docs(400, 401, 403, 404, 409),
 )
@@ -324,9 +325,18 @@ def patch_room(
     ),
 ):
     require_roles(user, UserRole.owner)
-    room = get_room_or_404(room_id)
-    if payload.is_blocked and room_has_games(room_id):
-        raise ApiError(409, "ROOM_HAS_GAMES", "У кімнаті є заплановані ігри, спочатку видаліть їх")
-    updated = room.model_copy(update={"is_blocked": payload.is_blocked})
-    ROOMS[room_id] = updated
+    changes = payload.model_dump(exclude_unset=True)
+    # Перевірки та запис під одним замком, щоб гра не з'явилась у кімнаті між перевіркою і збереженням.
+    with db_lock:
+        room = get_room_or_404(room_id)
+        if changes.get("is_blocked") and room_has_games(room_id):
+            raise ApiError(409, "ROOM_HAS_GAMES", "У кімнаті є заплановані ігри, спочатку видаліть їх")
+        if "capacity" in changes and changes["capacity"] < max_players_in_room(room_id):
+            raise ApiError(
+                409,
+                "ROOM_CAPACITY_BELOW_GAMES",
+                "Місткість менша за кількість місць в уже запланованих іграх цієї кімнати",
+            )
+        updated = room.model_copy(update=changes)
+        ROOMS[room_id] = updated
     return updated

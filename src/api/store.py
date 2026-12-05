@@ -9,7 +9,7 @@ from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from typing import Any, List, Optional, Tuple
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from resilience import is_transient_db_error, retry_with_backoff
@@ -634,6 +634,16 @@ def room_has_games(room_id: str) -> bool:
     db = SessionLocal()
     try:
         return db.query(GameModel.id).filter(GameModel.room_id == room_id).first() is not None
+    finally:
+        db.close()
+
+
+def max_players_in_room(room_id: str) -> int:
+    """Найбільше обмеження max_players серед ігор кімнати (0, якщо ігор немає)."""
+    db = SessionLocal()
+    try:
+        value = db.query(func.max(GameModel.max_players)).filter(GameModel.room_id == room_id).scalar()
+        return int(value or 0)
     finally:
         db.close()
 

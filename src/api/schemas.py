@@ -249,9 +249,31 @@ class TokenResponse(BaseModel):
 
 
 class RoomPatch(BaseModel):
+    # MAINT-001: потрібне хоча б одне поле, null не приймається.
     model_config = ConfigDict(extra="forbid")
 
-    is_blocked: bool = Field(..., description="Заблокувати (true) або розблокувати (false) кімнату")
+    name: Optional[str] = Field(None, min_length=1, max_length=100, description="Нова назва кімнати")
+    capacity: Optional[int] = Field(None, ge=1, description="Нова максимальна місткість кімнати")
+    is_blocked: Optional[bool] = Field(None, description="Заблокувати (true) або розблокувати (false) кімнату")
+
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_blank(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Назва кімнати не може бути порожньою")
+        return stripped
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self):
+        if not self.model_fields_set:
+            raise ValueError("Передайте хоча б одне поле: name, capacity або is_blocked")
+        for field_name in self.model_fields_set:
+            if getattr(self, field_name) is None:
+                raise ValueError(f"Поле {field_name} не може бути null")
+        return self
 
 
 class RoomBlockCreate(BaseModel):

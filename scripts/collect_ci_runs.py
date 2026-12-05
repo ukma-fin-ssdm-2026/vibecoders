@@ -10,7 +10,6 @@ from pathlib import Path
 from statistics import median
 from zoneinfo import ZoneInfo
 
-
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs" / "ci-cd" / "evidence"
 OUTPUT = ROOT / "docs" / "ci-cd" / "metrics-raw.md"
