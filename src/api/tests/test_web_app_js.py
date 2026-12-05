@@ -57,6 +57,7 @@ vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
 
     assert json.loads(completed.stdout) == {
@@ -310,6 +311,7 @@ console.log(JSON.stringify({
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
 
     assert json.loads(completed.stdout) == {
