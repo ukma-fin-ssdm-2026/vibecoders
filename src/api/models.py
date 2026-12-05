@@ -11,11 +11,16 @@ ROLE_LENGTH = 32
 CONTACTS_LENGTH = 500
 URL_LENGTH = 2048
 
+# MySQL за замовчуванням порівнює текст без урахування регістру й акцентів: "user_²" збігся б із "user_2",
+# а токен "AbC" із "abc". Для ідентифікаторів і токенів потрібне бінарне порівняння (SQLite чутливий до регістру).
+ID_TYPE = String(ID_LENGTH).with_variant(String(ID_LENGTH, collation="utf8mb4_bin"), "mysql")
+TOKEN_TYPE = String(TOKEN_LENGTH).with_variant(String(TOKEN_LENGTH, collation="utf8mb4_bin"), "mysql")
+
 
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
     email: Mapped[str] = mapped_column(String(SHORT_TEXT_LENGTH), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(SHORT_TEXT_LENGTH), nullable=False)
     name: Mapped[str] = mapped_column(String(SHORT_TEXT_LENGTH), nullable=False)
@@ -35,8 +40,8 @@ class User(Base):
 class Token(Base):
     __tablename__ = "tokens"
 
-    id: Mapped[str] = mapped_column(String(TOKEN_LENGTH), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(ID_LENGTH), ForeignKey("users.id"), nullable=False)
+    id: Mapped[str] = mapped_column(TOKEN_TYPE, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ID_TYPE, ForeignKey("users.id"), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
 
     user = relationship("User", back_populates="sessions")
@@ -45,7 +50,7 @@ class Token(Base):
 class Room(Base):
     __tablename__ = "rooms"
 
-    id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
     name: Mapped[str] = mapped_column(String(SHORT_TEXT_LENGTH), nullable=False)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -58,7 +63,7 @@ class RoomBlock(Base):
     __tablename__ = "room_blocks"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    room_id: Mapped[str] = mapped_column(String(ID_LENGTH), ForeignKey("rooms.id"), nullable=False)
+    room_id: Mapped[str] = mapped_column(ID_TYPE, ForeignKey("rooms.id"), nullable=False)
     starts_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
@@ -68,9 +73,9 @@ class RoomBlock(Base):
 class Game(Base):
     __tablename__ = "games"
 
-    id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
-    master_id: Mapped[str] = mapped_column(String(ID_LENGTH), ForeignKey("users.id"), nullable=False)
-    room_id: Mapped[str] = mapped_column(String(ID_LENGTH), ForeignKey("rooms.id"), nullable=False)
+    id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
+    master_id: Mapped[str] = mapped_column(ID_TYPE, ForeignKey("users.id"), nullable=False)
+    room_id: Mapped[str] = mapped_column(ID_TYPE, ForeignKey("rooms.id"), nullable=False)
     title: Mapped[str] = mapped_column(String(SHORT_TEXT_LENGTH), nullable=False)
     system: Mapped[str] = mapped_column(String(SHORT_TEXT_LENGTH), nullable=False)
     starts_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
@@ -86,8 +91,8 @@ class Enrollment(Base):
     __tablename__ = "enrollments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    game_id: Mapped[str] = mapped_column(String(ID_LENGTH), ForeignKey("games.id"), nullable=False)
-    player_id: Mapped[str] = mapped_column(String(ID_LENGTH), ForeignKey("users.id"), nullable=False)
+    game_id: Mapped[str] = mapped_column(ID_TYPE, ForeignKey("games.id"), nullable=False)
+    player_id: Mapped[str] = mapped_column(ID_TYPE, ForeignKey("users.id"), nullable=False)
     enrolled_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
     game = relationship("Game", back_populates="enrollments")
@@ -98,9 +103,9 @@ class Notification(Base):
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(String(ID_LENGTH), ForeignKey("users.id"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(ID_TYPE, ForeignKey("users.id"), nullable=False, index=True)
     # Без FK: сповіщення про скасовану гру має пережити видалення самої гри.
-    game_id: Mapped[str] = mapped_column(String(ID_LENGTH), nullable=True)
+    game_id: Mapped[str] = mapped_column(ID_TYPE, nullable=True)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

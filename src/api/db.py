@@ -89,7 +89,11 @@ def build_engine_options(url: URL) -> dict:
     if backend == "sqlite":
         return {"connect_args": {"check_same_thread": False, "timeout": read_db_timeout()}}
     if backend in MYSQL_BACKENDS:
-        connect_args = {"connect_timeout": max(1, int(read_db_timeout()))}
+        connect_args = {
+            "connect_timeout": max(1, int(read_db_timeout())),
+            # Без цього очікування метаданих (DROP/ALTER) триває «вічність»; краще швидка помилка, ніж зависання.
+            "init_command": "SET SESSION lock_wait_timeout=15, innodb_lock_wait_timeout=15",
+        }
         if "charset" not in url.query:
             connect_args["charset"] = "utf8mb4"  # українські літери та емодзі
         # pool_pre_ping перевіряє з'єднання перед використанням, pool_recycle не дає серверу закрити його як застаріле.

@@ -4,15 +4,13 @@ from types import SimpleNamespace
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import String, select, text
-from sqlalchemy.dialects import mysql
+from sqlalchemy import String, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.engine import make_url
 
 import db
 import store
 from db import MYSQL_BACKENDS, Base, build_engine_options, resolve_database_url, run_migrations
-from models import Room
 from resilience import is_transient_db_error
 
 
@@ -96,62 +94,67 @@ def test_every_string_column_has_a_length_for_mysql():
     assert missing == []
 
 
-@pytest.mark.technical
-def test_room_lock_query_renders_for_update_on_mysql():
-    query = select(Room.id).where(Room.id == "room_1").with_for_update()
-
-    assert "FOR UPDATE" in str(query.compile(dialect=mysql.dialect()))
-
-
 class RecordingSession:
-    def __init__(self):
-        self.calls = []
+    """Підміна сесії: запам'ятовує SQL-запити замка та повертає результат GET_LOCK."""
 
-    def query(self, *_columns):
-        self.calls.append("query")
-        return self
+    def __init__(self, get_lock_result=1):
+        self.statements = []
+        self.get_lock_result = get_lock_result
+        self.closed = False
 
-    def filter(self, *_conditions):
-        self.calls.append("filter")
-        return self
-
-    def with_for_update(self):
-        self.calls.append("with_for_update")
-        return self
-
-    def first(self):
-        self.calls.append("first")
+    def execute(self, statement, params=None):
+        self.statements.append((str(statement), params))
+        return SimpleNamespace(scalar=lambda: self.get_lock_result)
 
     def rollback(self):
-        self.calls.append("rollback")
+        self.statements.append(("rollback", None))
 
     def close(self):
-        self.calls.append("close")
+        self.closed = True
 
 
-@pytest.fixture
-def fake_mysql(monkeypatch):
-    session = RecordingSession()
+def use_fake_mysql(monkeypatch, session):
     monkeypatch.setattr(db, "engine", SimpleNamespace(dialect=SimpleNamespace(name="mysql")))
     monkeypatch.setattr(store, "SessionLocal", lambda: session)
-    return session
 
 
 @pytest.mark.technical
-def test_room_booking_lock_takes_row_lock_on_mysql_and_releases_it(fake_mysql):
+def test_room_booking_lock_takes_named_lock_on_mysql_and_releases_it(monkeypatch):
+    session = RecordingSession()
+    use_fake_mysql(monkeypatch, session)
+
     with store.room_booking_lock("room_1"):
-        assert fake_mysql.calls == ["query", "filter", "with_for_update", "first"]
+        assert [s[0] for s in session.statements] == ["SELECT GET_LOCK(:name, :timeout)"]
+        assert session.statements[0][1]["name"] == "vc:room:room_1"
 
-    assert fake_mysql.calls[-2:] == ["rollback", "close"]
+    assert session.statements[1][0] == "SELECT RELEASE_LOCK(:name)"
+    assert session.closed
 
 
 @pytest.mark.technical
-def test_room_booking_lock_releases_row_lock_when_body_fails(fake_mysql):
+def test_room_booking_lock_releases_named_lock_when_body_fails(monkeypatch):
+    session = RecordingSession()
+    use_fake_mysql(monkeypatch, session)
+
     with pytest.raises(RuntimeError):
         with store.room_booking_lock("room_1"):
             raise RuntimeError("boom")
 
-    assert fake_mysql.calls[-2:] == ["rollback", "close"]
+    assert session.statements[1][0] == "SELECT RELEASE_LOCK(:name)"
+    assert session.closed
+
+
+@pytest.mark.technical
+def test_room_booking_lock_fails_with_operational_error_when_lock_is_not_acquired(monkeypatch):
+    session = RecordingSession(get_lock_result=0)
+    use_fake_mysql(monkeypatch, session)
+
+    with pytest.raises(OperationalError):
+        with store.room_booking_lock("room_1"):
+            pytest.fail("Тіло не має виконуватись без замка")
+
+    assert session.closed
+    assert all(s[0] != "SELECT RELEASE_LOCK(:name)" for s in session.statements)
 
 
 @pytest.mark.technical

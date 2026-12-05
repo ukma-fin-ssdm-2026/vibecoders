@@ -17,11 +17,15 @@ down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
+# Бінарне порівняння ідентифікаторів і токенів на MySQL (див. models.py); для SQLite це звичайний VARCHAR.
+ID_TYPE = sa.String(36).with_variant(sa.String(36, collation="utf8mb4_bin"), "mysql")
+TOKEN_TYPE = sa.String(64).with_variant(sa.String(64, collation="utf8mb4_bin"), "mysql")
+
 
 def upgrade() -> None:
     op.create_table(
         "users",
-        sa.Column("id", sa.String(36), nullable=False),
+        sa.Column("id", ID_TYPE, nullable=False),
         sa.Column("email", sa.String(255), nullable=False),
         sa.Column("password_hash", sa.String(255), nullable=False),
         sa.Column("name", sa.String(255), nullable=False),
@@ -37,7 +41,7 @@ def upgrade() -> None:
 
     op.create_table(
         "rooms",
-        sa.Column("id", sa.String(36), nullable=False),
+        sa.Column("id", ID_TYPE, nullable=False),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("capacity", sa.Integer(), nullable=False),
         sa.Column("is_blocked", sa.Boolean(), nullable=False),
@@ -46,8 +50,8 @@ def upgrade() -> None:
 
     op.create_table(
         "tokens",
-        sa.Column("id", sa.String(64), nullable=False),
-        sa.Column("user_id", sa.String(36), nullable=False),
+        sa.Column("id", TOKEN_TYPE, nullable=False),
+        sa.Column("user_id", ID_TYPE, nullable=False),
         sa.Column("expires_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
@@ -56,7 +60,7 @@ def upgrade() -> None:
     op.create_table(
         "room_blocks",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("room_id", sa.String(36), nullable=False),
+        sa.Column("room_id", ID_TYPE, nullable=False),
         sa.Column("starts_at", sa.DateTime(), nullable=False),
         sa.Column("ends_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["room_id"], ["rooms.id"]),
@@ -65,9 +69,9 @@ def upgrade() -> None:
 
     op.create_table(
         "games",
-        sa.Column("id", sa.String(36), nullable=False),
-        sa.Column("master_id", sa.String(36), nullable=False),
-        sa.Column("room_id", sa.String(36), nullable=False),
+        sa.Column("id", ID_TYPE, nullable=False),
+        sa.Column("master_id", ID_TYPE, nullable=False),
+        sa.Column("room_id", ID_TYPE, nullable=False),
         sa.Column("title", sa.String(255), nullable=False),
         sa.Column("system", sa.String(255), nullable=False),
         sa.Column("starts_at", sa.DateTime(), nullable=False),
@@ -81,8 +85,8 @@ def upgrade() -> None:
     op.create_table(
         "enrollments",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("game_id", sa.String(36), nullable=False),
-        sa.Column("player_id", sa.String(36), nullable=False),
+        sa.Column("game_id", ID_TYPE, nullable=False),
+        sa.Column("player_id", ID_TYPE, nullable=False),
         sa.Column("enrolled_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["game_id"], ["games.id"]),
         sa.ForeignKeyConstraint(["player_id"], ["users.id"]),
@@ -92,8 +96,8 @@ def upgrade() -> None:
     op.create_table(
         "notifications",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("user_id", sa.String(36), nullable=False),
-        sa.Column("game_id", sa.String(36), nullable=True),
+        sa.Column("user_id", ID_TYPE, nullable=False),
+        sa.Column("game_id", ID_TYPE, nullable=True),
         sa.Column("message", sa.Text(), nullable=False),
         sa.Column("is_read", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
