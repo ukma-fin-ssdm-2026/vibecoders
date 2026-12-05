@@ -24,6 +24,11 @@ def build_openapi(app: FastAPI) -> dict:
     components = schema.get("components", {}).get("schemas", {})
     components.pop("HTTPValidationError", None)
     components.pop("ValidationError", None)
+    for component in components.values():
+        for property_schema in component.get("properties", {}).values():
+            if property_schema.get("contentMediaType") == "application/octet-stream":
+                property_schema.pop("contentMediaType")
+                property_schema["format"] = "binary"
     app.openapi_schema = schema
     return schema
 

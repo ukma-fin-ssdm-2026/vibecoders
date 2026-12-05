@@ -32,6 +32,13 @@ def test_main_app_spec_documents_all_routers():
 
 
 @pytest.mark.technical
+def test_upload_file_schema_uses_stable_binary_format():
+    file_schema = app.openapi()["components"]["schemas"]["Body_upload_my_avatar"]["properties"]["file"]
+    assert file_schema["format"] == "binary"
+    assert "contentMediaType" not in file_schema
+
+
+@pytest.mark.technical
 def test_operation_ids_equal_function_names():
     operation = spec.build_openapi(app)["paths"]["/api/v1/auth/login"]["post"]
     assert operation["operationId"] == "login"

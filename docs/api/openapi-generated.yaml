@@ -1372,8 +1372,8 @@ components:
       properties:
         file:
           type: string
-          contentMediaType: application/octet-stream
           title: File
+          format: binary
       type: object
       required:
       - file
