@@ -39,7 +39,8 @@ jobs:
 
   test-mysql:
     name: Tests on MySQL
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.0
