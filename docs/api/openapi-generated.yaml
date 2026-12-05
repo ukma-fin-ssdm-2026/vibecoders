@@ -711,9 +711,11 @@ paths:
     patch:
       tags:
       - Rooms
-      summary: Заблокувати або розблокувати кімнату
-      description: 'Доступно лише власнику клубу. Заблокувати кімнату, у якій є ігри,
-        не можна: спочатку їх потрібно видалити (409).'
+      summary: 'Змінити кімнату: назву, місткість, блокування'
+      description: Доступно лише власнику клубу. Передайте хоча б одне з полів name,
+        capacity, is_blocked; решта лишається без змін. Заблокувати кімнату, у якій
+        є ігри, не можна (409). Зменшити місткість нижче max_players будь-якої гри
+        в кімнаті теж не можна (409).
       operationId: patch_room
       security:
       - HTTPBearer: []
@@ -1938,14 +1940,29 @@ components:
       title: RoomListResponse
     RoomPatch:
       properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
+          title: Name
+          description: Нова назва кімнати
+        capacity:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Capacity
+          description: Нова максимальна місткість кімнати
         is_blocked:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Is Blocked
           description: Заблокувати (true) або розблокувати (false) кімнату
       additionalProperties: false
       type: object
-      required:
-      - is_blocked
       title: RoomPatch
     TokenResponse:
       properties:
