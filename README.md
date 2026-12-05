@@ -120,6 +120,22 @@ docker run --rm -p 8000:8000 -e PASSWORD_SALT=change-me vibecoders
 
 Інтерфейс: `http://localhost:8000/app/`. Контейнер слухає порт із змінної `PORT` (за замовчуванням 8000).
 
+### Міграції схеми (Alembic)
+
+Схемою БД керує [Alembic](https://alembic.sqlalchemy.org/) (конфігурація: [alembic.ini](./src/api/alembic.ini), ревізії: [src/api/migrations/versions/](./src/api/migrations/versions/)). При старті сервер сам виконує `alembic upgrade head`. Базу, створену раніше без Alembic (наприклад, старий `club.db`), він позначає початковою ревізією `0001` і далі застосовує лише нові ревізії, тож дані зберігаються.
+
+Адреса бази береться зі змінної `DATABASE_URL`, як і в застосунку. Ручні команди (з кореня репозиторію):
+
+```
+alembic -c src/api/alembic.ini upgrade head                       # застосувати всі міграції
+alembic -c src/api/alembic.ini current                            # поточна ревізія бази
+alembic -c src/api/alembic.ini history                            # список ревізій
+alembic -c src/api/alembic.ini downgrade -1                       # відкотити одну ревізію
+alembic -c src/api/alembic.ini revision --autogenerate -m "опис"  # нова ревізія за змінами в models.py
+```
+
+Після `--autogenerate` обов'язково перегляньте згенерований файл: Alembic не бачить перейменувань колонок, а для SQLite змінювати колонки треба пакетними операціями (`op.batch_alter_table`). Кожна зміна `models.py` потребує своєї ревізії; тест `test_migrated_schema_matches_models` падає, якщо ревізії не збігаються з моделями. Не редагуйте ревізії, які вже злито в `main`: додавайте нову.
+
 ### Тести та перевірки якості
 
 ```

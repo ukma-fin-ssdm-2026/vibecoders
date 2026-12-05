@@ -12,14 +12,19 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, Optional
 
-from sqlalchemy import create_engine, event
-from sqlalchemy.engine import Engine, make_url, URL
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, event, inspect
+from sqlalchemy.engine import Connection, Engine, make_url, URL
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 logger = logging.getLogger("api.db")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATABASE_URL = "sqlite:///club.db"
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+# Ревізія, що відповідає схемі, яку раніше створював Base.metadata.create_all (див. migrations/versions).
+BASELINE_REVISION = "0001"
 
 
 def resolve_database_url(database_url: Optional[str] = None) -> URL:
@@ -102,11 +107,35 @@ def session_scope() -> Iterator[Session]:
         session.close()
 
 
+def alembic_config() -> Config:
+    """Конфігурація Alembic без alembic.ini: шлях до міграцій абсолютний, тож робочий каталог не важливий."""
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    return config
+
+
+def is_unversioned_legacy_schema(connection: Connection) -> bool:
+    """База створена до Alembic (через create_all): таблиці є, а таблиці alembic_version ще немає."""
+    tables = set(inspect(connection).get_table_names())
+    return "users" in tables and "alembic_version" not in tables
+
+
+def run_migrations(target_engine: Optional[Engine] = None, revision: str = "head") -> None:
+    """Застосовує міграції до ``revision``. Стару базу без alembic_version спершу позначає baseline-ревізією."""
+    target = target_engine if target_engine is not None else engine
+    config = alembic_config()
+    with target.begin() as connection:
+        config.attributes["connection"] = connection
+        if is_unversioned_legacy_schema(connection):
+            command.stamp(config, BASELINE_REVISION)
+        command.upgrade(config, revision)
+
+
 def init_db():
-    """Створює каталог для файлу SQLite (якщо його немає) і всі таблиці."""
+    """Створює каталог для файлу SQLite (якщо його немає) і приводить схему до останньої міграції Alembic."""
     import models  # noqa: F401
 
     database = engine.url.database
     if engine.dialect.name == "sqlite" and database and database != ":memory:":
         Path(database).parent.mkdir(parents=True, exist_ok=True)
-    Base.metadata.create_all(bind=engine)
+    run_migrations(engine)
