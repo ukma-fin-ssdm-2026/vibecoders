@@ -9,3 +9,4 @@ pytest-benchmark>=4.0
 mutmut>=3.0; python_version >= "3.10"
 sqlalchemy>=2.0.0
 alembic>=1.13
+PyMySQL[rsa]>=1.1

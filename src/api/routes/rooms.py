@@ -23,7 +23,7 @@ from models import Game as GameModel, RoomBlock as RoomBlockModel
 from mailer import send_cancellation_emails
 from notifications import CancellationNotice, build_cancellation_notice, build_cancellation_rows
 import store
-from store import GAMES, ROOMS, db_lock, max_players_in_room, query_games, room_has_games
+from store import GAMES, ROOMS, max_players_in_room, query_games, room_booking_lock, room_has_games
 
 router = APIRouter(prefix="/api/v1/rooms", tags=["Rooms"])
 
@@ -223,7 +223,7 @@ def create_room_block(
     cancelled_game_ids = []
     cancellation_notices: List[CancellationNotice] = []
 
-    with db_lock:
+    with room_booking_lock(room_id):
         db = store.SessionLocal()
         try:
             conflict = (
@@ -286,7 +286,7 @@ def delete_room_block(
 ):
     require_roles(user, UserRole.owner)
     get_room_or_404(room_id)
-    with db_lock:
+    with room_booking_lock(room_id):
         db = store.SessionLocal()
         try:
             block = (
@@ -327,7 +327,7 @@ def patch_room(
     require_roles(user, UserRole.owner)
     changes = payload.model_dump(exclude_unset=True)
     # Перевірки та запис під одним замком, щоб гра не з'явилась у кімнаті між перевіркою і збереженням.
-    with db_lock:
+    with room_booking_lock(room_id):
         room = get_room_or_404(room_id)
         if changes.get("is_blocked") and room_has_games(room_id):
             raise ApiError(409, "ROOM_HAS_GAMES", "У кімнаті є заплановані ігри, спочатку видаліть їх")

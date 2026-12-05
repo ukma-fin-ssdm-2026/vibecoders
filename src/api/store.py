@@ -6,6 +6,7 @@ import os
 import secrets
 import threading
 from collections import OrderedDict
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, List, Optional, Tuple
 
@@ -15,7 +16,8 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from resilience import is_transient_db_error, retry_with_backoff
 
 from schemas import Game, GameBase, Player, Room, User
-from db import SessionLocal
+import db as db_module
+from db import MYSQL_BACKENDS, SessionLocal
 from notifications import CancellationNotice, build_cancellation_notice, build_cancellation_rows
 from models import (
     User as UserModel,
@@ -30,6 +32,27 @@ from models import (
 logger = logging.getLogger("api.store")
 
 db_lock = threading.RLock()
+
+
+@contextmanager
+def room_booking_lock(room_id: str):
+    """Серіалізує зміни розкладу однієї кімнати.
+
+    db_lock захищає лише один процес. На MySQL, де сервер можуть ділити кілька процесів, додатково береться
+    рядкове блокування ``SELECT ... FOR UPDATE`` кімнати в окремій транзакції: вона триває весь блок, тож
+    перевірка конфліктів і запис гри не перемежовуються з такими ж діями іншого процесу.
+    На SQLite це лише db_lock."""
+    with db_lock:
+        if db_module.engine.dialect.name not in MYSQL_BACKENDS:
+            yield
+            return
+        lock_session = SessionLocal()
+        try:
+            lock_session.query(RoomModel.id).filter(RoomModel.id == room_id).with_for_update().first()
+            yield
+        finally:
+            lock_session.rollback()  # завершує транзакцію і знімає рядкове блокування
+            lock_session.close()
 
 
 # Сіль береться зі змінних середовища (закриває вразливість із static-analysis.md)

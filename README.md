@@ -21,10 +21,10 @@
 
 - **REST API** на FastAPI: 24 операції у згенерованій OpenAPI-специфікації під `/api/v1` (вхід і реєстрація, ігри, запис гравців, кімнати, календар і блокування кімнат, користувачі: профіль, список і блокування акаунтів, сповіщення). У `src/api/routes/` є 25 маршрутних декораторів: `/api/v1/health` має `include_in_schema=False`, тому до специфікації не входить. Специфікація: [openapi-generated.yaml](./docs/api/openapi-generated.yaml).
 - **Веб-інтерфейс** на `/app/`: 8 сторінок (головна, вхід, реєстрація, список ігор, сторінка гри, створення гри, календар кімнат, адміністрування). Це статичні HTML і JavaScript, що звертаються до API.
-- **Дані** зберігаються в SQLite (`club.db`, SQLAlchemy). При старті сервер додає демо-кімнати, користувачів і ігри. Рішення задокументовано в [ADR-004](./docs/architecture/decisions/ADR-004.md); перехід на MySQL лишається цільовою архітектурою ([ADR-002](./docs/architecture/decisions/ADR-002.md)).
+- **Дані** за замовчуванням зберігаються в SQLite (`club.db`, SQLAlchemy), за `DATABASE_URL` можна підключити MySQL. При старті сервер додає демо-кімнати, користувачів і ігри. Рішення задокументовано в [ADR-004](./docs/architecture/decisions/ADR-004.md), [ADR-002](./docs/architecture/decisions/ADR-002.md) і [ADR-006](./docs/architecture/decisions/ADR-006.md).
 - **Тести**: D-1 виправлено в PR #246; `test_list_players_forbidden_for_player_who_does_not_run_the_game` перевіряє 403 для гравця, який не веде цю гру. Актуальні результати запуску тестів перевіряйте в CI.
 - **SMTP-листи**: надсилаються записаним гравцям після скасування гри або автоматичного скасування ігор, що перетинають період блокування кімнати; вимкнені за замовчуванням і вмикаються змінною `SMTP_ENABLED`. На Render змінні `SMTP_*` потрібно задати в налаштуваннях сервісу.
-- **Не реалізовано**: завантаження файлу аватара (у профілі є лише поле `avatar_url`), окрема міграція на MySQL. Назву й місткість кімнати власник змінює через `PATCH /api/v1/rooms/{room_id}` (MAINT-001); форма в `admin.html` з'явиться в U9. Повний перелік обмежень: [progress.md](./docs/code-quality/progress.md), розділ 5.
+- **Не реалізовано**: завантаження файлу аватара (у профілі є лише поле `avatar_url`), Назву й місткість кімнати власник змінює через `PATCH /api/v1/rooms/{room_id}` (MAINT-001); форма в `admin.html` з'явиться в U9. Повний перелік обмежень: [progress.md](./docs/code-quality/progress.md), розділ 5.
 
 ## Запуск
 
@@ -99,7 +99,8 @@
 |---|---|---|
 | `APP_ENV` | `development` | Режим запуску; `production` вимагає заданої змінної `PASSWORD_SALT` |
 | `API_HOST` | `127.0.0.1` | Адреса, на якій слухає `python main.py` |
-| `DATABASE_URL` | `sqlite:///club.db` | Адреса бази; файл SQLite лежить у корені репозиторію |
+| `DATABASE_URL` | `sqlite:///club.db` | Адреса бази; файл SQLite лежить у корені репозиторію. Для MySQL: `mysql+pymysql://користувач:пароль@хост:3306/база` |
+| `TEST_DATABASE_URL` | тимчасовий SQLite | Лише для тестів: адреса порожньої тестової бази (наприклад, MySQL) |
 | `DATA_DIR` | корінь репозиторію | Каталог для `club.db` |
 | `PASSWORD_SALT` | небезпечне dev-значення | Сіль для хешування паролів. У development відсутність змінної логується; у production без неї застосунок не стартує. Зберігайте одне значення між перезапусками: зміна солі інвалідує наявні хеші |
 | `MASTER_TOKEN`, `PLAYER_TOKEN`, `OWNER_TOKEN` | `master-token`, `player-token`, `owner-token` | Демо-токени |
@@ -119,6 +120,29 @@ docker run --rm -p 8000:8000 -e PASSWORD_SALT=change-me vibecoders
 ```
 
 Інтерфейс: `http://localhost:8000/app/`. Контейнер слухає порт із змінної `PORT` (за замовчуванням 8000).
+
+### Запуск на MySQL
+
+SQLite лишається значенням за замовчуванням. Щоб запустити застосунок на MySQL, підніміть локальний сервер (потрібен Docker) і вкажіть адресу бази:
+
+```
+docker compose up -d
+
+# Linux або macOS
+export DATABASE_URL="mysql+pymysql://club:club-password@127.0.0.1:3306/club"
+
+# Windows (PowerShell)
+$env:DATABASE_URL = "mysql+pymysql://club:club-password@127.0.0.1:3306/club"
+
+cd src/api
+python main.py
+```
+
+При старті Alembic створить таблиці (див. наступний розділ). Облікові дані з `docker-compose.yml` призначені лише для локальної розробки. Запис `mysql://` автоматично замінюється на `mysql+pymysql://`.
+
+Щоб прогнати тести на MySQL, задайте `TEST_DATABASE_URL` на порожню тестову базу (тести очищають її таблиці) і запустіть `python -m pytest`. Основний набір тестів, як і раніше, виконується на SQLite. Окремий job для CI описано в [mysql-ci-job.md](./docs/ci-cd/mysql-ci-job.md).
+
+Безкоштовний тариф Render не надає MySQL: для розгортання потрібен зовнішній сервер БД (умови безкоштовних рівнів у провайдерів слід перевірити окремо). Обмеження підтримки описані в [ADR-006](./docs/architecture/decisions/ADR-006.md).
 
 ### Міграції схеми (Alembic)
 
@@ -178,7 +202,7 @@ API і веб-інтерфейс розгортаються на Render з [Dock
 - [Модель даних (data-model.md)](./docs/architecture/data-model.md)
 - [Модель загроз STRIDE (threat-model.md)](./docs/architecture/threat-model.md)
 - [UML-діаграми](./docs/architecture/uml/): [компонентів](./docs/architecture/uml/component-diagram.puml), [розгортання](./docs/architecture/uml/deployment-diagram.puml), [послідовності](./docs/architecture/uml/sequence-diagram.puml), [моделі даних](./docs/architecture/uml/data-model.puml) ([PNG](./docs/architecture/uml/data-model.png))
-- Архітектурні рішення: [ADR-001](./docs/architecture/decisions/ADR-001.md), [ADR-002](./docs/architecture/decisions/ADR-002.md), [ADR-003](./docs/architecture/decisions/ADR-003.md), [ADR-004](./docs/architecture/decisions/ADR-004.md)
+- Архітектурні рішення: [ADR-001](./docs/architecture/decisions/ADR-001.md), [ADR-002](./docs/architecture/decisions/ADR-002.md), [ADR-003](./docs/architecture/decisions/ADR-003.md), [ADR-004](./docs/architecture/decisions/ADR-004.md), [ADR-006](./docs/architecture/decisions/ADR-006.md)
 - Уся тека: [docs/architecture/](./docs/architecture/)
 
 ## Документація за лабораторними

@@ -1,5 +1,7 @@
 """Початкова (baseline) схема: усі таблиці, що створювала Base.metadata.create_all.
 
+Довжини VARCHAR задані явно (X2): MySQL не створює VARCHAR і ключі без довжини; для SQLite вони нічого не змінюють.
+
 Revision ID: 0001
 Revises:
 Create Date: 2026-12-05
@@ -19,13 +21,13 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     op.create_table(
         "users",
-        sa.Column("id", sa.String(), nullable=False),
-        sa.Column("email", sa.String(), nullable=False),
-        sa.Column("password_hash", sa.String(), nullable=False),
-        sa.Column("name", sa.String(), nullable=False),
-        sa.Column("role", sa.String(), nullable=False),
-        sa.Column("contacts", sa.String(), nullable=True),
-        sa.Column("avatar_url", sa.String(), nullable=True),
+        sa.Column("id", sa.String(36), nullable=False),
+        sa.Column("email", sa.String(255), nullable=False),
+        sa.Column("password_hash", sa.String(255), nullable=False),
+        sa.Column("name", sa.String(255), nullable=False),
+        sa.Column("role", sa.String(32), nullable=False),
+        sa.Column("contacts", sa.String(500), nullable=True),
+        sa.Column("avatar_url", sa.String(2048), nullable=True),
         sa.Column("is_blocked", sa.Boolean(), nullable=False),
         sa.Column("failed_login_attempts", sa.Integer(), nullable=False),
         sa.Column("locked_until", sa.DateTime(), nullable=True),
@@ -35,8 +37,8 @@ def upgrade() -> None:
 
     op.create_table(
         "rooms",
-        sa.Column("id", sa.String(), nullable=False),
-        sa.Column("name", sa.String(), nullable=False),
+        sa.Column("id", sa.String(36), nullable=False),
+        sa.Column("name", sa.String(255), nullable=False),
         sa.Column("capacity", sa.Integer(), nullable=False),
         sa.Column("is_blocked", sa.Boolean(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
@@ -44,8 +46,8 @@ def upgrade() -> None:
 
     op.create_table(
         "tokens",
-        sa.Column("id", sa.String(), nullable=False),
-        sa.Column("user_id", sa.String(), nullable=False),
+        sa.Column("id", sa.String(64), nullable=False),
+        sa.Column("user_id", sa.String(36), nullable=False),
         sa.Column("expires_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
@@ -54,7 +56,7 @@ def upgrade() -> None:
     op.create_table(
         "room_blocks",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("room_id", sa.String(), nullable=False),
+        sa.Column("room_id", sa.String(36), nullable=False),
         sa.Column("starts_at", sa.DateTime(), nullable=False),
         sa.Column("ends_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["room_id"], ["rooms.id"]),
@@ -63,11 +65,11 @@ def upgrade() -> None:
 
     op.create_table(
         "games",
-        sa.Column("id", sa.String(), nullable=False),
-        sa.Column("master_id", sa.String(), nullable=False),
-        sa.Column("room_id", sa.String(), nullable=False),
-        sa.Column("title", sa.String(), nullable=False),
-        sa.Column("system", sa.String(), nullable=False),
+        sa.Column("id", sa.String(36), nullable=False),
+        sa.Column("master_id", sa.String(36), nullable=False),
+        sa.Column("room_id", sa.String(36), nullable=False),
+        sa.Column("title", sa.String(255), nullable=False),
+        sa.Column("system", sa.String(255), nullable=False),
         sa.Column("starts_at", sa.DateTime(), nullable=False),
         sa.Column("duration_minutes", sa.Integer(), nullable=False),
         sa.Column("max_players", sa.Integer(), nullable=False),
@@ -79,8 +81,8 @@ def upgrade() -> None:
     op.create_table(
         "enrollments",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("game_id", sa.String(), nullable=False),
-        sa.Column("player_id", sa.String(), nullable=False),
+        sa.Column("game_id", sa.String(36), nullable=False),
+        sa.Column("player_id", sa.String(36), nullable=False),
         sa.Column("enrolled_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["game_id"], ["games.id"]),
         sa.ForeignKeyConstraint(["player_id"], ["users.id"]),
@@ -90,8 +92,8 @@ def upgrade() -> None:
     op.create_table(
         "notifications",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("user_id", sa.String(), nullable=False),
-        sa.Column("game_id", sa.String(), nullable=True),
+        sa.Column("user_id", sa.String(36), nullable=False),
+        sa.Column("game_id", sa.String(36), nullable=True),
         sa.Column("message", sa.Text(), nullable=False),
         sa.Column("is_read", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -103,7 +105,7 @@ def upgrade() -> None:
     op.create_table(
         "login_failures",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("email", sa.String(), nullable=False),
+        sa.Column("email", sa.String(255), nullable=False),
         sa.Column("failed_at", sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )

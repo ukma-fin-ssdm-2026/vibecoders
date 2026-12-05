@@ -9,9 +9,23 @@ from sqlalchemy.exc import OperationalError
 logger = logging.getLogger("api.resilience")
 
 
+# Тимчасові помилки MySQL: запит варто повторити. 1205 = lock wait timeout exceeded, 1213 = deadlock found.
+MYSQL_TRANSIENT_ERROR_CODES = frozenset({1205, 1213})
+
+
+def mysql_error_code(exc: OperationalError) -> Optional[int]:
+    """Числовий код помилки драйвера PyMySQL (``exc.orig.args[0]``); для SQLite кодів немає, тож None."""
+    args = getattr(exc.orig, "args", ())
+    if args and isinstance(args[0], int):
+        return args[0]
+    return None
+
+
 def is_transient_db_error(exc: Exception) -> bool:
     if not isinstance(exc, OperationalError):
         return False
+    if mysql_error_code(exc) in MYSQL_TRANSIENT_ERROR_CODES:
+        return True
     message = str(exc).lower()
     return "locked" in message or "busy" in message
 
