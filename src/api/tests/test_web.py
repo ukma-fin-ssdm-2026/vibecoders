@@ -93,7 +93,8 @@ def test_web_admin_html_has_room_edit_form(client):
     text = client.get("/app/admin.html").text
     assert "buildRoomForm" in text
     assert "'PATCH', '/rooms/'" in text
-    assert "Місткість" in text and "Зберегти" in text
+    assert "Місткість" in text
+    assert "Зберегти" in text
 
 
 @pytest.mark.technical
@@ -250,7 +251,8 @@ def test_web_app_describe_error_and_show_error(client):
     assert "Забагато невдалих спроб входу" in js
     assert "Сервіс тимчасово недоступний" in js
     assert "Сервер не відповів вчасно" in js
-    assert "Не вдалося" in js and "сервером" in js
+    assert "Не вдалося" in js
+    assert "сервером" in js
 
 
 @pytest.mark.technical
@@ -311,8 +313,8 @@ def test_web_calendar_room_filter_uses_room_id(client):
     assert response.status_code == 200
     html = response.text
     assert 'id="calendar-room-filter"' in html
-    assert "allRooms[i].room_id" in html
-    assert "allRooms[i].id" not in html
+    assert "opt.value = room.room_id" in html
+    assert "opt.value = room.id" not in html
     assert "r.room_id === selectedRoomId" in html
     assert "filterCalendarRooms" in html
     assert "--calendar-cols" in html
