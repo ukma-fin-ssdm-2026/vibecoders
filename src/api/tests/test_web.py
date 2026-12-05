@@ -88,6 +88,15 @@ def test_web_admin_html_served(client):
 
 
 @pytest.mark.technical
+def test_web_admin_html_has_room_edit_form(client):
+    # U9 / MAINT-001: форма назви й місткості викликає PATCH /rooms/{id}
+    text = client.get("/app/admin.html").text
+    assert "buildRoomForm" in text
+    assert "'PATCH', '/rooms/'" in text
+    assert "Місткість" in text and "Зберегти" in text
+
+
+@pytest.mark.technical
 def test_web_notifications_html_served(client):
     response = client.get("/app/notifications.html")
     assert response.status_code == 200
