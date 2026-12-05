@@ -159,109 +159,60 @@
 
 <script src="app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', async function () {
-      App.renderNav();
-
-      var params = new URLSearchParams(window.location.search);
-      var gameId = params.get('id');
-      var isEditMode = Boolean(gameId);
-
-      var session = App.getSession();
-      var guestBlock = document.getElementById('guest-block');
-      var playerBlock = document.getElementById('player-block');
-      var forbiddenBlock = document.getElementById('forbidden-block');
-      var forbiddenBackLink = document.getElementById('forbidden-back-link');
-      var notFoundBlock = document.getElementById('not-found-block');
-      var notFoundMessage = document.getElementById('not-found-message');
-      var formSection = document.getElementById('create-game-section');
-      var createGameHero = document.getElementById('create-game-hero');
-
-      var navBackLink = document.getElementById('nav-back-link');
-      var formTitle = document.getElementById('form-title');
-      var formSubtitle = document.getElementById('form-subtitle');
-      var guestTitle = document.getElementById('guest-title');
-      var guestDesc = document.getElementById('guest-desc');
-      var playerTitle = document.getElementById('player-title');
-      var playerDesc = document.getElementById('player-desc');
-
-      var form = document.getElementById('create-game-form');
-      var titleInput = document.getElementById('game-title');
-      var systemInput = document.getElementById('game-system');
-      var roomSelect = document.getElementById('game-room');
-      var startsAtInput = document.getElementById('game-starts-at');
-      var durationInput = document.getElementById('game-duration');
-      var maxPlayersInput = document.getElementById('game-max-players');
-      var submitBtn = document.getElementById('create-game-submit-btn');
-      var cancelBtn = document.getElementById('cancel-btn');
-      var errorContainer = document.getElementById('error-message');
-      var endTimeHint = document.getElementById('end-time-hint');
-
-      var currentGameCard = document.getElementById('current-game-card');
-      var currentGameTitle = document.getElementById('current-game-title');
-      var currentGameMeta = document.getElementById('current-game-meta');
-
-      var titleError = document.getElementById('title-error');
-      var systemError = document.getElementById('system-error');
-      var roomError = document.getElementById('room-error');
-      var startsAtError = document.getElementById('starts-at-error');
-      var durationError = document.getElementById('duration-error');
-      var maxPlayersError = document.getElementById('max-players-error');
-
-      var roomsMap = {};
-      var currentGame = null;
+      // ---- Допоміжні функції (не залежать від стану сторінки) ----
+      function pad(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
 
       function toLocalDatetimeInputValue(isoString) {
         if (!isoString) return '';
         var date = new Date(isoString);
         if (Number.isNaN(date.getTime())) return '';
-        function pad(n) {
-          return n < 10 ? '0' + n : String(n);
-        }
         return (
-          date.getFullYear() +
-          '-' +
-          pad(date.getMonth() + 1) +
-          '-' +
-          pad(date.getDate()) +
-          'T' +
-          pad(date.getHours()) +
-          ':' +
-          pad(date.getMinutes())
+          date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+          'T' + pad(date.getHours()) + ':' + pad(date.getMinutes())
         );
       }
 
-      function updateEndTimeHint() {
-        if (!endTimeHint) return;
-        var startsAtVal = startsAtInput.value;
-        var durationHours = Number.parseFloat(durationInput.value);
-        if (!startsAtVal || Number.isNaN(durationHours) || durationHours <= 0) {
-          endTimeHint.textContent = '';
-          return;
-        }
-        var durationMins = Math.round(durationHours * 60);
+      // Текст «Час завершення: HH:MM.» або порожній рядок, якщо дані некоректні
+      function buildEndTimeHint(startsAtVal, durationValue) {
+        var durationHours = Number.parseFloat(durationValue);
+        if (!startsAtVal || Number.isNaN(durationHours) || durationHours <= 0) return '';
         var start = new Date(startsAtVal);
-        if (Number.isNaN(start.getTime())) {
-          endTimeHint.textContent = '';
-          return;
-        }
-        var end = new Date(start.getTime() + durationMins * 60000);
-        function pad(n) { return n < 10 ? '0' + n : String(n); }
-        var endStr = pad(end.getHours()) + ':' + pad(end.getMinutes());
-        endTimeHint.textContent = 'Час завершення: ' + endStr + '.';
+        if (Number.isNaN(start.getTime())) return '';
+        var end = new Date(start.getTime() + Math.round(durationHours * 60) * 60000);
+        return 'Час завершення: ' + pad(end.getHours()) + ':' + pad(end.getMinutes()) + '.';
       }
+
+      // Тривалість у хвилинах із поля «години»; NaN, якщо значення некоректне
+      function parseDurationMinutes(value) {
+        var durationHours = Number.parseFloat(value);
+        return Number.isNaN(durationHours) ? Number.NaN : Math.round(durationHours * 60);
+      }
+
+      // Префікси повідомлень для кодів помилок API
+      var API_ERROR_PREFIXES = {
+        ROOM_BUSY: 'Конфлікт розкладу: ',
+        MASTER_BUSY: 'Конфлікт розкладу: ',
+        ROOM_BLOCKED: 'Конфлікт розкладу: ',
+        ROOM_CAPACITY_EXCEEDED: 'Занадто багато гравців для кімнати: ',
+        MAX_PLAYERS_BELOW_ENROLLED: 'Конфлікт кількості гравців: '
+      };
+      // Коди, для яких показуємо повідомлення сервера або запасний текст
+      var API_ERROR_FALLBACKS = {
+        FORBIDDEN: 'Недостатньо прав для цієї дії',
+        GAME_NOT_FOUND: 'Гру не знайдено',
+        NOT_FOUND: 'Гру не знайдено'
+      };
 
       function mapApiError(err) {
         var displayErr = err;
-        if (err.code === 'ROOM_BUSY' || err.code === 'MASTER_BUSY' || err.code === 'ROOM_BLOCKED') {
-          displayErr = new Error('Конфлікт розкладу: ' + err.message);
-        } else if (err.code === 'ROOM_CAPACITY_EXCEEDED') {
-          displayErr = new Error('Занадто багато гравців для кімнати: ' + err.message);
-        } else if (err.code === 'MAX_PLAYERS_BELOW_ENROLLED') {
-          displayErr = new Error('Конфлікт кількості гравців: ' + err.message);
-        } else if (err.code === 'FORBIDDEN') {
-          displayErr = new Error(err.message || 'Недостатньо прав для цієї дії');
-        } else if (err.code === 'GAME_NOT_FOUND' || err.code === 'NOT_FOUND') {
-          displayErr = new Error(err.message || 'Гру не знайдено');
+        var prefix = API_ERROR_PREFIXES[err.code];
+        var fallback = API_ERROR_FALLBACKS[err.code];
+        if (prefix) {
+          displayErr = new Error(prefix + err.message);
+        } else if (fallback) {
+          displayErr = new Error(err.message || fallback);
         } else if (err.code === 'VALIDATION_ERROR' && err.details && err.details.length > 0) {
           displayErr = new Error(err.message || 'Вхідні дані не пройшли валідацію');
         }
@@ -271,317 +222,344 @@
         return displayErr;
       }
 
-      async function loadRooms() {
-        try {
-          var res = await App.api('GET', '/rooms?limit=100');
-          var rooms = (res && res.items) || [];
-          for (var i = 0; i < rooms.length; i++) {
-            var r = rooms[i];
-            roomsMap[r.id] = r;
-            var opt = App.el('option', { value: r.id });
-            var labelText = r.name + ' (місткість: ' + r.capacity + ')';
-            if (r.is_blocked) {
-              labelText += ' (заблокована)';
-              opt.disabled = true;
-            }
-            opt.textContent = labelText;
-            opt.setAttribute('data-capacity', r.capacity);
-            opt.setAttribute('data-blocked', r.is_blocked ? 'true' : 'false');
-            roomSelect.appendChild(opt);
-          }
-        } catch (err) {
-          App.showError(mapApiError(err), errorContainer);
-        }
-      }
-
-      async function loadSystemsSuggestions() {
-        try {
-          var res = await App.api('GET', '/games?limit=100');
-          var games = (res && res.items) || [];
-          var seen = {};
-          var datalist = document.getElementById('systems-datalist');
-          if (!datalist) return;
-          for (var i = 0; i < games.length; i++) {
-            var sys = games[i].system;
-            if (sys && !seen[sys]) {
-              seen[sys] = true;
-              var opt = document.createElement('option');
-              opt.value = sys;
-              datalist.appendChild(opt);
-            }
-          }
-        } catch (e) { /* non-critical */ }
-      }
-
-      function clearValidationErrors() {
-        App.showError(null, errorContainer);
-        var inputs = [titleInput, systemInput, roomSelect, startsAtInput, durationInput, maxPlayersInput];
-        var spans = [titleError, systemError, roomError, startsAtError, durationError, maxPlayersError];
-        for (var i = 0; i < inputs.length; i++) {
-          inputs[i].classList.remove('error');
-          spans[i].textContent = '';
-          spans[i].style.display = 'none';
-        }
-      }
-
       function showFieldError(input, errorSpan, message) {
         input.classList.add('error');
         errorSpan.textContent = message;
         errorSpan.style.display = 'block';
       }
 
-      if (!session || !session.token) {
-        if (isEditMode) {
-          guestTitle.textContent = 'Редагувати гру';
-          guestDesc.textContent = 'Увійдіть як майстер або власник клубу, щоб редагувати гру.';
-        }
-        guestBlock.style.display = 'block';
-        return;
+      function ukrErrorWord(n) {
+        var mod10 = n % 10;
+        var mod100 = n % 100;
+        if (mod10 === 1 && mod100 !== 11) return n + ' помилку';
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + ' помилки';
+        return n + ' помилок';
       }
 
-      if (session.role === 'player') {
-        if (isEditMode) {
-          playerTitle.textContent = 'Редагувати гру';
-          playerDesc.textContent = 'Редагувати гру може лише її майстер або власник клубу.';
+      function buildRoomOption(room) {
+        var opt = App.el('option', { value: room.id });
+        var labelText = room.name + ' (місткість: ' + room.capacity + ')';
+        if (room.is_blocked) {
+          labelText += ' (заблокована)';
+          opt.disabled = true;
         }
-        playerBlock.style.display = 'block';
-        return;
+        opt.textContent = labelText;
+        opt.dataset.capacity = room.capacity;
+        opt.dataset.blocked = room.is_blocked ? 'true' : 'false';
+        return opt;
       }
 
-      if (isEditMode) {
-        if (!/^game_\d+$/.test(gameId)) {
-          notFoundMessage.textContent = 'Некоректний ідентифікатор гри';
-          notFoundBlock.style.display = 'block';
-          return;
+      // ---- Перевірка полів: повертає текст помилки або null ----
+      function validateTitle(title) {
+        if (!title) return 'Введіть назву гри';
+        if (title.length < 3 || title.length > 100) return 'Назва має містити від 3 до 100 символів';
+        return null;
+      }
+
+      function validateSystem(system) {
+        if (!system) return 'Введіть ігрову систему';
+        if (system.length < 2 || system.length > 50) return 'Система має містити від 2 до 50 символів';
+        return null;
+      }
+
+      function validateRoom(roomId, roomsMap, currentGame) {
+        if (!roomId) return 'Оберіть кімнату';
+        var isRoomUnchanged = currentGame && currentGame.room_id === roomId;
+        var selectedRoom = roomsMap[roomId];
+        if (!isRoomUnchanged && selectedRoom && selectedRoom.is_blocked) return 'Ця кімната заблокована';
+        return null;
+      }
+
+      function validateStartsAt(value) {
+        if (!value) return 'Вкажіть дату й час початку';
+        if (Number.isNaN(new Date(value).getTime())) return 'Некоректний формат дати й часу';
+        return null;
+      }
+
+      function validateDuration(duration) {
+        if (Number.isNaN(duration) || duration < 30 || duration > 720) {
+          return 'Тривалість має бути від 0.5 до 12 годин';
+        }
+        return null;
+      }
+
+      function validateMaxPlayers(maxPlayers, roomId, roomsMap) {
+        if (Number.isNaN(maxPlayers) || maxPlayers < 2 || maxPlayers > 8) {
+          return 'Кількість гравців має бути від 2 до 8';
+        }
+        var room = roomId ? roomsMap[roomId] : null;
+        if (room && maxPlayers > room.capacity) {
+          return 'Максимум гравців (' + maxPlayers + ') не може перевищувати місткість кімнати (' + room.capacity + ')';
+        }
+        return null;
+      }
+
+      // Лише змінені поля для PATCH
+      function buildChanges(values, game) {
+        var changes = {};
+        if (values.title !== game.title) changes.title = values.title;
+        if (values.system !== game.system) changes.system = values.system;
+        if (values.roomId !== game.room_id) changes.room_id = values.roomId;
+        var startsAtMs = Math.floor(new Date(values.startsAt).getTime() / 60000);
+        var origStartsAtMs = Math.floor(new Date(game.starts_at).getTime() / 60000);
+        if (startsAtMs !== origStartsAtMs) changes.starts_at = new Date(values.startsAt).toISOString();
+        if (values.duration !== game.duration_minutes) changes.duration_minutes = values.duration;
+        if (values.maxPlayers !== game.max_players) changes.max_players = values.maxPlayers;
+        return changes;
+      }
+
+      document.addEventListener('DOMContentLoaded', async function () {
+        App.renderNav();
+
+        var params = new URLSearchParams(window.location.search);
+        var gameId = params.get('id');
+        var isEditMode = Boolean(gameId);
+
+        var session = App.getSession();
+        var guestBlock = document.getElementById('guest-block');
+        var playerBlock = document.getElementById('player-block');
+        var forbiddenBlock = document.getElementById('forbidden-block');
+        var forbiddenBackLink = document.getElementById('forbidden-back-link');
+        var notFoundBlock = document.getElementById('not-found-block');
+        var notFoundMessage = document.getElementById('not-found-message');
+        var formSection = document.getElementById('create-game-section');
+        var createGameHero = document.getElementById('create-game-hero');
+
+        var navBackLink = document.getElementById('nav-back-link');
+        var formTitle = document.getElementById('form-title');
+        var formSubtitle = document.getElementById('form-subtitle');
+        var guestTitle = document.getElementById('guest-title');
+        var guestDesc = document.getElementById('guest-desc');
+        var playerTitle = document.getElementById('player-title');
+        var playerDesc = document.getElementById('player-desc');
+
+        var form = document.getElementById('create-game-form');
+        var titleInput = document.getElementById('game-title');
+        var systemInput = document.getElementById('game-system');
+        var roomSelect = document.getElementById('game-room');
+        var startsAtInput = document.getElementById('game-starts-at');
+        var durationInput = document.getElementById('game-duration');
+        var maxPlayersInput = document.getElementById('game-max-players');
+        var submitBtn = document.getElementById('create-game-submit-btn');
+        var cancelBtn = document.getElementById('cancel-btn');
+        var errorContainer = document.getElementById('error-message');
+        var endTimeHint = document.getElementById('end-time-hint');
+
+        var currentGameCard = document.getElementById('current-game-card');
+        var currentGameTitle = document.getElementById('current-game-title');
+        var currentGameMeta = document.getElementById('current-game-meta');
+
+        var titleError = document.getElementById('title-error');
+        var systemError = document.getElementById('system-error');
+        var roomError = document.getElementById('room-error');
+        var startsAtError = document.getElementById('starts-at-error');
+        var durationError = document.getElementById('duration-error');
+        var maxPlayersError = document.getElementById('max-players-error');
+
+        var roomsMap = {};
+        var currentGame = null;
+
+        function updateEndTimeHint() {
+          if (!endTimeHint) return;
+          endTimeHint.textContent = buildEndTimeHint(startsAtInput.value, durationInput.value);
         }
 
-        document.title = 'Редагувати гру — NRI Club';
-        formTitle.textContent = 'Редагувати гру';
-        if (formSubtitle) formSubtitle.textContent = 'Оновіть деталі пригоди — і повертайтеся до гри.';
-        submitBtn.textContent = 'Зберегти зміни';
-        cancelBtn.href = 'game.html?id=' + encodeURIComponent(gameId);
-        navBackLink.href = 'game.html?id=' + encodeURIComponent(gameId);
-        navBackLink.textContent = '← До гри';
-
-        try {
-          currentGame = await App.api('GET', '/games/' + encodeURIComponent(gameId));
-        } catch (err) {
-          if (err.status === 404) {
-            notFoundMessage.textContent = err.message || 'Гру не знайдено';
-            notFoundBlock.style.display = 'block';
-            return;
+        async function loadRooms() {
+          try {
+            var res = await App.api('GET', '/rooms?limit=100');
+            for (const room of (res && res.items) || []) {
+              roomsMap[room.id] = room;
+              roomSelect.appendChild(buildRoomOption(room));
+            }
+          } catch (err) {
+            App.showError(mapApiError(err), errorContainer);
           }
-          App.showError(mapApiError(err), errorContainer);
-          return;
         }
 
-        var me = null;
-        try {
-          me = await App.getMe();
-        } catch (err) {
-          App.showError(mapApiError(err), errorContainer);
-          return;
+        async function loadSystemsSuggestions() {
+          try {
+            var res = await App.api('GET', '/games?limit=100');
+            var datalist = document.getElementById('systems-datalist');
+            if (!datalist) return;
+            var systems = new Set(((res && res.items) || []).map(function (g) { return g.system; }).filter(Boolean));
+            for (const system of systems) {
+              var opt = document.createElement('option');
+              opt.value = system;
+              datalist.appendChild(opt);
+            }
+          } catch (e) { /* non-critical */ }
         }
 
-        var canManage = me && (me.role === 'owner' || (currentGame && me.id === currentGame.master_id));
-        if (!canManage) {
-          forbiddenBackLink.href = 'game.html?id=' + encodeURIComponent(gameId);
-          forbiddenBlock.style.display = 'block';
-          return;
+        function clearValidationErrors() {
+          App.showError(null, errorContainer);
+          var inputs = [titleInput, systemInput, roomSelect, startsAtInput, durationInput, maxPlayersInput];
+          var spans = [titleError, systemError, roomError, startsAtError, durationError, maxPlayersError];
+          for (var i = 0; i < inputs.length; i++) {
+            inputs[i].classList.remove('error');
+            spans[i].textContent = '';
+            spans[i].style.display = 'none';
+          }
         }
 
-        await loadRooms();
-        loadSystemsSuggestions();
+        // Показує блок для гостя або гравця; true, якщо форму показувати не можна
+        function showGuardBlock() {
+          if (!session || !session.token) {
+            if (isEditMode) {
+              guestTitle.textContent = 'Редагувати гру';
+              guestDesc.textContent = 'Увійдіть як майстер або власник клубу, щоб редагувати гру.';
+            }
+            guestBlock.style.display = 'block';
+            return true;
+          }
+          if (session.role === 'player') {
+            if (isEditMode) {
+              playerTitle.textContent = 'Редагувати гру';
+              playerDesc.textContent = 'Редагувати гру може лише її майстер або власник клубу.';
+            }
+            playerBlock.style.display = 'block';
+            return true;
+          }
+          return false;
+        }
 
-        titleInput.value = currentGame.title;
-        systemInput.value = currentGame.system;
-        roomSelect.value = currentGame.room_id;
-        startsAtInput.value = toLocalDatetimeInputValue(currentGame.starts_at);
-        durationInput.value = (currentGame.duration_minutes / 60).toString();
-        maxPlayersInput.value = currentGame.max_players;
+        function showNotFound(message) {
+          notFoundMessage.textContent = message;
+          notFoundBlock.style.display = 'block';
+        }
 
-        // Populate current-game-card
-        if (currentGameCard && currentGameTitle && currentGameMeta) {
-          currentGameTitle.textContent = currentGame.title;
-          var roomName = roomsMap[currentGame.room_id] ? roomsMap[currentGame.room_id].name : currentGame.room_id;
-          var dateStr = App.formatShortDate(currentGame.starts_at, false);
-          var slotStr = App.formatSlot(currentGame.starts_at, currentGame.duration_minutes);
-          while (currentGameMeta.firstChild) currentGameMeta.removeChild(currentGameMeta.firstChild);
-          currentGameMeta.appendChild(document.createTextNode(dateStr + ' · ' + slotStr));
-          currentGameMeta.appendChild(document.createElement('br'));
-          currentGameMeta.appendChild(document.createTextNode('Кімната «' + roomName + '»'));
-          currentGameMeta.appendChild(document.createElement('br'));
-          currentGameMeta.appendChild(document.createTextNode((currentGame.current_players || 0) + ' записаних гравців'));
+        function applyEditModeTexts() {
+          var backHref = 'game.html?id=' + encodeURIComponent(gameId);
+          document.title = 'Редагувати гру — NRI Club';
+          formTitle.textContent = 'Редагувати гру';
+          if (formSubtitle) formSubtitle.textContent = 'Оновіть деталі пригоди — і повертайтеся до гри.';
+          submitBtn.textContent = 'Зберегти зміни';
+          cancelBtn.href = backHref;
+          navBackLink.href = backHref;
+          navBackLink.textContent = '← До гри';
+        }
+
+        // Завантажує гру для редагування; false, якщо сторінку показувати не можна
+        async function fetchGameForEdit() {
+          if (!/^game_\d+$/.test(gameId)) {
+            showNotFound('Некоректний ідентифікатор гри');
+            return false;
+          }
+          applyEditModeTexts();
+          try {
+            currentGame = await App.api('GET', '/games/' + encodeURIComponent(gameId));
+            return true;
+          } catch (err) {
+            if (err.status === 404) {
+              showNotFound(err.message || 'Гру не знайдено');
+            } else {
+              App.showError(mapApiError(err), errorContainer);
+            }
+            return false;
+          }
+        }
+
+        // Лише майстер цієї гри та власник клубу можуть її редагувати
+        async function checkEditPermission() {
+          var me = null;
+          try {
+            me = await App.getMe();
+          } catch (err) {
+            App.showError(mapApiError(err), errorContainer);
+            return false;
+          }
+          var canManage = me && (me.role === 'owner' || (currentGame && me.id === currentGame.master_id));
+          if (!canManage) {
+            forbiddenBackLink.href = 'game.html?id=' + encodeURIComponent(gameId);
+            forbiddenBlock.style.display = 'block';
+          }
+          return Boolean(canManage);
+        }
+
+        function renderCurrentGameCard(game) {
+          if (!currentGameCard || !currentGameTitle || !currentGameMeta) return;
+          currentGameTitle.textContent = game.title;
+          var room = roomsMap[game.room_id];
+          var roomName = room ? room.name : game.room_id;
+          var dateStr = App.formatShortDate(game.starts_at, false);
+          var slotStr = App.formatSlot(game.starts_at, game.duration_minutes);
+          currentGameMeta.replaceChildren(
+            document.createTextNode(dateStr + ' · ' + slotStr),
+            document.createElement('br'),
+            document.createTextNode('Кімната «' + roomName + '»'),
+            document.createElement('br'),
+            document.createTextNode((game.current_players || 0) + ' записаних гравців')
+          );
           currentGameCard.style.display = 'block';
         }
 
-        updateEndTimeHint();
-        createGameHero.style.display = 'block';
-        formSection.style.display = 'grid';
-      } else {
-        await loadRooms();
-        loadSystemsSuggestions();
-        updateEndTimeHint();
-        createGameHero.style.display = 'block';
-        formSection.style.display = 'grid';
-      }
-
-      startsAtInput.addEventListener('change', updateEndTimeHint);
-      durationInput.addEventListener('input', updateEndTimeHint);
-
-      form.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        clearValidationErrors();
-
-        var title = titleInput.value.trim();
-        var system = systemInput.value.trim();
-        var roomId = roomSelect.value;
-        var startsAtVal = startsAtInput.value;
-        var durationHours = Number.parseFloat(durationInput.value);
-        var duration = Number.isNaN(durationHours) ? Number.NaN : Math.round(durationHours * 60);
-        var maxPlayers = Number.parseInt(maxPlayersInput.value, 10);
-
-        var hasError = false;
-        var errorCount = 0;
-        var firstInvalid = null;
-
-        if (!title) {
-          showFieldError(titleInput, titleError, 'Введіть назву гри');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || titleInput;
-        } else if (title.length < 3 || title.length > 100) {
-          showFieldError(titleInput, titleError, 'Назва має містити від 3 до 100 символів');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || titleInput;
+        function fillFormFromGame(game) {
+          titleInput.value = game.title;
+          systemInput.value = game.system;
+          roomSelect.value = game.room_id;
+          startsAtInput.value = toLocalDatetimeInputValue(game.starts_at);
+          durationInput.value = (game.duration_minutes / 60).toString();
+          maxPlayersInput.value = game.max_players;
+          renderCurrentGameCard(game);
         }
 
-        if (!system) {
-          showFieldError(systemInput, systemError, 'Введіть ігрову систему');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || systemInput;
-        } else if (system.length < 2 || system.length > 50) {
-          showFieldError(systemInput, systemError, 'Система має містити від 2 до 50 символів');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || systemInput;
+        function collectValues() {
+          return {
+            title: titleInput.value.trim(),
+            system: systemInput.value.trim(),
+            roomId: roomSelect.value,
+            startsAt: startsAtInput.value,
+            duration: parseDurationMinutes(durationInput.value),
+            maxPlayers: Number.parseInt(maxPlayersInput.value, 10)
+          };
         }
 
-        if (!roomId) {
-          showFieldError(roomSelect, roomError, 'Оберіть кімнату');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || roomSelect;
-        } else {
-          var selectedRoom = roomsMap[roomId];
-          var isRoomUnchanged = isEditMode && currentGame && currentGame.room_id === roomId;
-          if (!isRoomUnchanged && selectedRoom && selectedRoom.is_blocked) {
-            showFieldError(roomSelect, roomError, 'Ця кімната заблокована');
-            hasError = true; errorCount++;
-            firstInvalid = firstInvalid || roomSelect;
+        // Показує помилки біля полів; повертає список полів із помилками
+        function validateValues(values) {
+          var checks = [
+            [titleInput, titleError, validateTitle(values.title)],
+            [systemInput, systemError, validateSystem(values.system)],
+            [roomSelect, roomError, validateRoom(values.roomId, roomsMap, currentGame)],
+            [startsAtInput, startsAtError, validateStartsAt(values.startsAt)],
+            [durationInput, durationError, validateDuration(values.duration)],
+            [maxPlayersInput, maxPlayersError, validateMaxPlayers(values.maxPlayers, values.roomId, roomsMap)]
+          ];
+          var failed = checks.filter(function (check) { return check[2]; });
+          for (const [input, errorSpan, message] of failed) {
+            showFieldError(input, errorSpan, message);
           }
+          return failed;
         }
 
-        if (!startsAtVal) {
-          showFieldError(startsAtInput, startsAtError, 'Вкажіть дату й час початку');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || startsAtInput;
-        } else {
-          var dateObj = new Date(startsAtVal);
-          if (Number.isNaN(dateObj.getTime())) {
-            showFieldError(startsAtInput, startsAtError, 'Некоректний формат дати й часу');
-            hasError = true; errorCount++;
-            firstInvalid = firstInvalid || startsAtInput;
-          }
-        }
-
-        if (Number.isNaN(duration) || duration < 30 || duration > 720) {
-          showFieldError(durationInput, durationError, 'Тривалість має бути від 0.5 до 12 годин');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || durationInput;
-        }
-
-        if (Number.isNaN(maxPlayers) || maxPlayers < 2 || maxPlayers > 8) {
-          showFieldError(maxPlayersInput, maxPlayersError, 'Кількість гравців має бути від 2 до 8');
-          hasError = true; errorCount++;
-          firstInvalid = firstInvalid || maxPlayersInput;
-        } else if (roomId && roomsMap[roomId]) {
-          var roomCapacity = roomsMap[roomId].capacity;
-          if (maxPlayers > roomCapacity) {
-            showFieldError(
-              maxPlayersInput,
-              maxPlayersError,
-              'Максимум гравців (' + maxPlayers + ') не може перевищувати місткість кімнати (' + roomCapacity + ')'
-            );
-            hasError = true; errorCount++;
-            firstInvalid = firstInvalid || maxPlayersInput;
-          }
-        }
-
-        if (hasError) {
-          function ukrErrorWord(n) {
-            var mod10 = n % 10, mod100 = n % 100;
-            if (mod10 === 1 && mod100 !== 11) return n + ' помилку';
-            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + ' помилки';
-            return n + ' помилок';
-          }
-          App.showError(new Error('Не вдалося зберегти зміни. Виправте ' + ukrErrorWord(errorCount) + ' нижче.'), errorContainer);
-          if (firstInvalid) firstInvalid.focus();
-          return;
-        }
-
-        if (isEditMode) {
-          var changes = {};
-          if (title !== currentGame.title) {
-            changes.title = title;
-          }
-          if (system !== currentGame.system) {
-            changes.system = system;
-          }
-          if (roomId !== currentGame.room_id) {
-            changes.room_id = roomId;
-          }
-          var startsAtMs = Math.floor(new Date(startsAtVal).getTime() / 60000);
-          var origStartsAtMs = Math.floor(new Date(currentGame.starts_at).getTime() / 60000);
-          if (startsAtMs !== origStartsAtMs) {
-            changes.starts_at = new Date(startsAtVal).toISOString();
-          }
-          if (duration !== currentGame.duration_minutes) {
-            changes.duration_minutes = duration;
-          }
-          if (maxPlayers !== currentGame.max_players) {
-            changes.max_players = maxPlayers;
-          }
-
+        async function submitEdit(values) {
+          var changes = buildChanges(values, currentGame);
           if (Object.keys(changes).length === 0) {
             App.showError(new Error('Немає змін для збереження'), errorContainer);
             return;
           }
-
           submitBtn.disabled = true;
-
           try {
             await App.api('PATCH', '/games/' + encodeURIComponent(gameId), changes);
             window.location.href = 'game.html?id=' + encodeURIComponent(gameId);
           } catch (err) {
             submitBtn.disabled = false;
-            var mappedErr = mapApiError(err);
             if (err.code === 'MAX_PLAYERS_BELOW_ENROLLED') {
               var enrolled = currentGame.current_players || 0;
               showFieldError(maxPlayersInput, maxPlayersError, err.message || 'У грі вже більше гравців. Мінімум — ' + enrolled + '.');
             }
-            App.showError(mappedErr, errorContainer);
+            App.showError(mapApiError(err), errorContainer);
           }
-        } else {
+        }
+
+        async function submitCreate(values) {
           submitBtn.disabled = true;
-
-          var isoStartsAt = new Date(startsAtVal).toISOString();
           var payload = {
-            title: title,
-            system: system,
-            room_id: roomId,
-            starts_at: isoStartsAt,
-            duration_minutes: duration,
-            max_players: maxPlayers
+            title: values.title,
+            system: values.system,
+            room_id: values.roomId,
+            starts_at: new Date(values.startsAt).toISOString(),
+            duration_minutes: values.duration,
+            max_players: values.maxPlayers
           };
-
           try {
             var createdGame = await App.api('POST', '/games', payload);
             window.location.href = 'game.html?id=' + encodeURIComponent(createdGame.id);
@@ -590,8 +568,44 @@
             App.showError(mapApiError(err), errorContainer);
           }
         }
+
+        async function onSubmit(e) {
+          e.preventDefault();
+          clearValidationErrors();
+
+          var values = collectValues();
+          var failed = validateValues(values);
+          if (failed.length > 0) {
+            App.showError(new Error('Не вдалося зберегти зміни. Виправте ' + ukrErrorWord(failed.length) + ' нижче.'), errorContainer);
+            failed[0][0].focus();
+            return;
+          }
+
+          if (isEditMode) {
+            await submitEdit(values);
+          } else {
+            await submitCreate(values);
+          }
+        }
+
+        async function initPage() {
+          if (showGuardBlock()) return;
+          if (isEditMode && !(await fetchGameForEdit() && await checkEditPermission())) return;
+
+          await loadRooms();
+          loadSystemsSuggestions();
+          if (isEditMode) fillFormFromGame(currentGame);
+          updateEndTimeHint();
+          createGameHero.style.display = 'block';
+          formSection.style.display = 'grid';
+
+          startsAtInput.addEventListener('change', updateEndTimeHint);
+          durationInput.addEventListener('input', updateEndTimeHint);
+          form.addEventListener('submit', onSubmit);
+        }
+
+        await initPage();
       });
-    });
   </script>
 </body>
 

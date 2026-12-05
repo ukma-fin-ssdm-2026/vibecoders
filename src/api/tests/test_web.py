@@ -93,7 +93,8 @@ def test_web_admin_html_has_room_edit_form(client):
     text = client.get("/app/admin.html").text
     assert "buildRoomForm" in text
     assert "'PATCH', '/rooms/'" in text
-    assert "Місткість" in text and "Зберегти" in text
+    assert "Місткість" in text
+    assert "Зберегти" in text
 
 
 @pytest.mark.technical
@@ -250,7 +251,8 @@ def test_web_app_describe_error_and_show_error(client):
     assert "Забагато невдалих спроб входу" in js
     assert "Сервіс тимчасово недоступний" in js
     assert "Сервер не відповів вчасно" in js
-    assert "Не вдалося" in js and "сервером" in js
+    assert "Не вдалося" in js
+    assert "сервером" in js
 
 
 @pytest.mark.technical

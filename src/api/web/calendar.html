@@ -47,12 +47,12 @@
       </div>
 
       <!-- Стрічка днів тижня -->
-      <div class="calendar-weekstrip" id="calendar-weekstrip" role="group" aria-label="Дні тижня"></div>
+      <fieldset class="calendar-weekstrip" id="calendar-weekstrip" aria-label="Дні тижня"></fieldset>
 
       <!-- Область помилок -->
       <div id="error-message" class="alert alert-error" style="display: none;" role="alert"></div>
 
-      <p id="loading-state" class="empty-state" style="display: none;" role="status">Завантаження…</p>
+      <output id="loading-state" class="empty-state" style="display: none;">Завантаження…</output>
 
       <!-- Десктоп: таблиця кімнат із шкалою часу. Мобільний: картки -->
       <div id="calendar-grid" class="calendar-grid"></div>
@@ -218,7 +218,7 @@
       }
 
       function blockedBadge(extraAttrs) {
-        var attrs = Object.assign({ className: 'badge badge-full' }, extraAttrs || {});
+        var attrs = { className: 'badge badge-full', ...extraAttrs };
         return App.el('span', attrs, 'Заблокована');
       }
 
