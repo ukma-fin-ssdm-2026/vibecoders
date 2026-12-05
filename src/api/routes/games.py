@@ -30,6 +30,7 @@ from store import (
     to_game,
     db_lock,  # <--- Імпортуємо наш м'ютекс
     delete_game_with_notifications,
+    room_booking_lock,
 )
 
 router = APIRouter(prefix="/api/v1/games", tags=["Games"])
@@ -124,8 +125,8 @@ def list_games(
 def create_game(payload: GameCreate, response: Response, user: CurrentUser):
     require_roles(user, UserRole.master, UserRole.owner)
 
-    # Атомарна перевірка та запис
-    with db_lock:
+    # Атомарна перевірка та запис; на MySQL додатково блокується рядок кімнати (між процесами)
+    with room_booking_lock(payload.room_id):
         ensure_schedule_is_valid(payload, master_id=user.id)
         record = GameRecord(id=next_game_id(), master_id=user.id, **payload.model_dump())
         GAMES[record.id] = record
@@ -156,7 +157,7 @@ def get_game(game_id: str = GameId):
     responses=error_docs(400, 401, 403, 404, 409),
 )
 def replace_game(payload: GameUpdate, user: CurrentUser, game_id: str = GameId):
-    with db_lock:
+    with room_booking_lock(payload.room_id):
         record = get_game_or_404(game_id)
         ensure_can_manage(record, user.id, user.role)
         ensure_schedule_is_valid(payload, master_id=record.master_id, exclude_game_id=game_id)
@@ -181,9 +182,10 @@ def patch_game(payload: GamePatch, user: CurrentUser, game_id: str = GameId):
             raise ApiError(400, "VALIDATION_ERROR", "Передайте хоча б одне поле для оновлення")
         base_fields = {key: getattr(record, key) for key in GameBase.model_fields}
         merged = GameBase(**{**base_fields, **changes})
-        ensure_schedule_is_valid(merged, master_id=record.master_id, exclude_game_id=game_id)
-        updated = GameRecord(id=game_id, master_id=record.master_id, **merged.model_dump())
-        GAMES[game_id] = updated
+        with room_booking_lock(merged.room_id):
+            ensure_schedule_is_valid(merged, master_id=record.master_id, exclude_game_id=game_id)
+            updated = GameRecord(id=game_id, master_id=record.master_id, **merged.model_dump())
+            GAMES[game_id] = updated
     return to_game(updated)
 
 

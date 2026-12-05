@@ -10,7 +10,7 @@ import math
 import os
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Iterator, Optional, Union
 
 from alembic import command
 from alembic.config import Config
@@ -27,13 +27,16 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 BASELINE_REVISION = "0001"
 
 
-def resolve_database_url(database_url: Optional[str] = None) -> URL:
+def resolve_database_url(database_url: Union[str, URL, None] = None) -> URL:
     configured_url = database_url or os.getenv("DATABASE_URL")
     if configured_url is None:
         data_dir = Path(os.getenv("DATA_DIR", PROJECT_ROOT)).expanduser().resolve()
         configured_url = f"sqlite:///{data_dir / 'club.db'}"
 
     url = make_url(configured_url)
+    if url.drivername == "mysql":
+        # Драйвер за замовчуванням (mysqlclient) вимагає системних бібліотек; ми ставимо чисто-Python PyMySQL.
+        url = url.set(drivername="mysql+pymysql")
     if url.get_backend_name() == "sqlite" and url.database not in (None, "", ":memory:"):
         if not url.database.startswith("file:"):
             database_path = Path(url.database).expanduser().resolve()
@@ -77,18 +80,37 @@ def read_db_timeout(raw_value: Optional[str] = None) -> float:
     return timeout
 
 
-def create_database_engine(database_url: Optional[str] = None) -> Engine:
+MYSQL_BACKENDS = ("mysql", "mariadb")
+
+
+def build_engine_options(url: URL) -> dict:
+    """Аргументи create_engine для конкретної СУБД: SQLite, MySQL або інша."""
+    backend = url.get_backend_name()
+    if backend == "sqlite":
+        return {"connect_args": {"check_same_thread": False, "timeout": read_db_timeout()}}
+    if backend in MYSQL_BACKENDS:
+        connect_args = {
+            "connect_timeout": max(1, int(read_db_timeout())),
+            # Без цього очікування метаданих (DROP/ALTER) триває «вічність»; краще швидка помилка, ніж зависання.
+            "init_command": "SET SESSION lock_wait_timeout=15, innodb_lock_wait_timeout=15",
+        }
+        if "charset" not in url.query:
+            connect_args["charset"] = "utf8mb4"  # українські літери та емодзі
+        # pool_pre_ping перевіряє з'єднання перед використанням, pool_recycle не дає серверу закрити його як застаріле.
+        return {"connect_args": connect_args, "pool_pre_ping": True, "pool_recycle": 1800}
+    return {"connect_args": {}}
+
+
+def create_database_engine(database_url: Union[str, URL, None] = None) -> Engine:
     url = resolve_database_url(database_url)
-    connect_args = (
-        {"check_same_thread": False, "timeout": read_db_timeout()} if url.get_backend_name() == "sqlite" else {}
-    )
-    engine = create_engine(url, connect_args=connect_args)
+    engine = create_engine(url, **build_engine_options(url))
     enable_sqlite_foreign_keys(engine)
     return engine
 
 
 DATABASE_URL = resolve_database_url()
-engine = create_database_engine(str(DATABASE_URL))
+# URL передається об'єктом: str(URL) маскує пароль зірочками, і вхід у MySQL з паролем не спрацював би.
+engine = create_database_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 

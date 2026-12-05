@@ -1,0 +1,27 @@
+# Локальна MySQL для розробки й тестів. Запуск: docker compose up -d
+# Адреса для застосунку: див. DATABASE_URL у README, розділ «Запуск на MySQL».
+# Паролі нижче лише для локальної розробки; не використовуйте їх деінде.
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: club
+      MYSQL_USER: club
+      MYSQL_PASSWORD: club-password  # pragma: allowlist secret
+      MYSQL_ROOT_PASSWORD: root-password  # pragma: allowlist secret
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot-password"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mysql-data:

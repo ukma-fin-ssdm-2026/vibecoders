@@ -6,16 +6,18 @@ import os
 import secrets
 import threading
 from collections import OrderedDict
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, List, Optional, Tuple
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from resilience import is_transient_db_error, retry_with_backoff
 
 from schemas import Game, GameBase, Player, Room, User
-from db import SessionLocal
+import db as db_module
+from db import MYSQL_BACKENDS, SessionLocal
 from notifications import CancellationNotice, build_cancellation_notice, build_cancellation_rows
 from models import (
     User as UserModel,
@@ -30,6 +32,42 @@ from models import (
 logger = logging.getLogger("api.store")
 
 db_lock = threading.RLock()
+
+
+ROOM_LOCK_TIMEOUT_SECONDS = 15
+
+
+@contextmanager
+def room_booking_lock(room_id: str):
+    """Серіалізує зміни розкладу однієї кімнати.
+
+    db_lock захищає лише один процес. На MySQL, де сервер можуть ділити кілька процесів, додатково береться
+    іменований замок ``GET_LOCK('vc:room:<id>')`` на окремому з'єднанні на весь блок: перевірка конфліктів
+    і запис гри не перемежовуються з такими ж діями іншого процесу. Замок не прив'язаний до рядків таблиць,
+    тому не блокує вставку гри чи періоду блокування з перевіркою зовнішнього ключа (рядкове
+    ``SELECT ... FOR UPDATE`` цього робить: воно тримає замок рядка кімнати, а вставка на іншому з'єднанні
+    потребує спільного замка на той самий рядок).
+    На SQLite це лише db_lock."""
+    with db_lock:
+        if db_module.engine.dialect.name not in MYSQL_BACKENDS:
+            yield
+            return
+        lock_name = f"vc:room:{room_id}"
+        lock_session = SessionLocal()
+        try:
+            acquired = lock_session.execute(
+                text("SELECT GET_LOCK(:name, :timeout)"),
+                {"name": lock_name, "timeout": ROOM_LOCK_TIMEOUT_SECONDS},
+            ).scalar()
+            if acquired != 1:
+                raise OperationalError("GET_LOCK", {"name": lock_name}, TimeoutError("Room lock wait timed out"))
+            try:
+                yield
+            finally:
+                lock_session.execute(text("SELECT RELEASE_LOCK(:name)"), {"name": lock_name})
+        finally:
+            lock_session.rollback()
+            lock_session.close()
 
 
 # Сіль береться зі змінних середовища (закриває вразливість із static-analysis.md)
