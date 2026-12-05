@@ -162,6 +162,7 @@ def test_room_booking_lock_does_not_open_a_session_on_sqlite(monkeypatch):
     def forbidden():
         raise AssertionError("На SQLite рядкове блокування не потрібне")
 
+    monkeypatch.setattr(db, "engine", SimpleNamespace(dialect=SimpleNamespace(name="sqlite")))
     monkeypatch.setattr(store, "SessionLocal", forbidden)
 
     with store.room_booking_lock("room_1"):

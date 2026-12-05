@@ -11,6 +11,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import mysql
 
 revision: str = "0001"
 down_revision: Union[str, None] = None
@@ -19,6 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 # Бінарне порівняння ідентифікаторів і токенів на MySQL (див. models.py); для SQLite це звичайний VARCHAR.
 ID_TYPE = sa.String(36).with_variant(sa.String(36, collation="utf8mb4_bin"), "mysql")
+DATETIME_TYPE = sa.DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql")
 TOKEN_TYPE = sa.String(64).with_variant(sa.String(64, collation="utf8mb4_bin"), "mysql")
 
 
@@ -34,7 +36,7 @@ def upgrade() -> None:
         sa.Column("avatar_url", sa.String(2048), nullable=True),
         sa.Column("is_blocked", sa.Boolean(), nullable=False),
         sa.Column("failed_login_attempts", sa.Integer(), nullable=False),
-        sa.Column("locked_until", sa.DateTime(), nullable=True),
+        sa.Column("locked_until", DATETIME_TYPE, nullable=True),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_users_email", "users", ["email"], unique=True)
@@ -52,7 +54,7 @@ def upgrade() -> None:
         "tokens",
         sa.Column("id", TOKEN_TYPE, nullable=False),
         sa.Column("user_id", ID_TYPE, nullable=False),
-        sa.Column("expires_at", sa.DateTime(), nullable=True),
+        sa.Column("expires_at", DATETIME_TYPE, nullable=True),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -61,8 +63,8 @@ def upgrade() -> None:
         "room_blocks",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
         sa.Column("room_id", ID_TYPE, nullable=False),
-        sa.Column("starts_at", sa.DateTime(), nullable=False),
-        sa.Column("ends_at", sa.DateTime(), nullable=False),
+        sa.Column("starts_at", DATETIME_TYPE, nullable=False),
+        sa.Column("ends_at", DATETIME_TYPE, nullable=False),
         sa.ForeignKeyConstraint(["room_id"], ["rooms.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -74,7 +76,7 @@ def upgrade() -> None:
         sa.Column("room_id", ID_TYPE, nullable=False),
         sa.Column("title", sa.String(255), nullable=False),
         sa.Column("system", sa.String(255), nullable=False),
-        sa.Column("starts_at", sa.DateTime(), nullable=False),
+        sa.Column("starts_at", DATETIME_TYPE, nullable=False),
         sa.Column("duration_minutes", sa.Integer(), nullable=False),
         sa.Column("max_players", sa.Integer(), nullable=False),
         sa.ForeignKeyConstraint(["master_id"], ["users.id"]),
@@ -87,7 +89,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
         sa.Column("game_id", ID_TYPE, nullable=False),
         sa.Column("player_id", ID_TYPE, nullable=False),
-        sa.Column("enrolled_at", sa.DateTime(), nullable=False),
+        sa.Column("enrolled_at", DATETIME_TYPE, nullable=False),
         sa.ForeignKeyConstraint(["game_id"], ["games.id"]),
         sa.ForeignKeyConstraint(["player_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
@@ -100,7 +102,7 @@ def upgrade() -> None:
         sa.Column("game_id", ID_TYPE, nullable=True),
         sa.Column("message", sa.Text(), nullable=False),
         sa.Column("is_read", sa.Boolean(), nullable=False),
-        sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.Column("created_at", DATETIME_TYPE, nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -110,7 +112,7 @@ def upgrade() -> None:
         "login_failures",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
         sa.Column("email", sa.String(255), nullable=False),
-        sa.Column("failed_at", sa.DateTime(), nullable=False),
+        sa.Column("failed_at", DATETIME_TYPE, nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_login_failures_email", "login_failures", ["email"], unique=False)
