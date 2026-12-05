@@ -1350,6 +1350,18 @@ input[type="datetime-local"].error {
   gap: 0.5rem;
 }
 
+.room-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.room-edit-form .form-group {
+  margin-bottom: 0;
+}
+
 .users-table th,
 .users-table td {
   padding: 0.65rem 0.75rem;
