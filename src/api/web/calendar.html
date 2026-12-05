@@ -72,40 +72,18 @@
 
   <script src="app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      App.renderNav();
-
-      // Перевіряємо роль для кнопки "Створити гру"
-      var session = App.getSession();
-      if (session && (session.role === 'master' || session.role === 'owner')) {
-        var wrap = document.getElementById('calendar-create-btn-wrap');
-        if (wrap) wrap.style.display = 'block';
-      }
-
+      // ---- Константи й допоміжні функції (не залежать від стану сторінки) ----
       // Часова шкала клубу: 12:00–22:00 (розширюється автоматично якщо гра виходить за межі)
       var CLUB_START_HOUR = 12;
       var CLUB_END_HOUR = 22;
+      var CELL_HEIGHT = 60; // px per hour
 
-      // Поточна дата (як hidden state)
-      var currentDay = new Date();
-      currentDay.setHours(0, 0, 0, 0);
-
-      var dateDisplay = document.getElementById('calendar-date-display');
-      var prevBtn = document.getElementById('prev-day-btn');
-      var nextBtn = document.getElementById('next-day-btn');
-      var roomFilter = document.getElementById('calendar-room-filter');
-      var weekstrip = document.getElementById('calendar-weekstrip');
-      var errorContainer = document.getElementById('error-message');
-      var loadingState = document.getElementById('loading-state');
-      var grid = document.getElementById('calendar-grid');
-
-      var loadSeq = 0;
-      var nowLines = [];
-      var allRooms = [];
-
-      var WEEKDAY_SHORT = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
       var WEEKDAY_MON_FIRST = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-      // Mon=0 in our strip. getDay() returns 0=Sun,1=Mon,...6=Sat → index = (getDay()+6)%7
+      var MONTHS_GENITIVE = [
+        'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня',
+        'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'
+      ];
+      var WEEKDAYS_FULL = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'Пʼятниця', 'Субота'];
 
       function pad(n) {
         return n < 10 ? '0' + n : String(n);
@@ -116,12 +94,7 @@
       }
 
       function formatLongDate(d) {
-        var months = [
-          'січня','лютого','березня','квітня','травня','червня',
-          'липня','серпня','вересня','жовтня','листопада','грудня'
-        ];
-        var weekdays = ['Неділя','Понеділок','Вівторок','Середа','Четвер','П\u02bcятниця','Субота'];
-        return weekdays[d.getDay()] + ', ' + d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+        return WEEKDAYS_FULL[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS_GENITIVE[d.getMonth()] + ' ' + d.getFullYear();
       }
 
       function getMonday(d) {
@@ -134,76 +107,6 @@
         return copy;
       }
 
-      function updateDateDisplay() {
-        dateDisplay.textContent = formatLongDate(currentDay);
-      }
-
-      function updateWeekStrip() {
-        while (weekstrip.firstChild) weekstrip.removeChild(weekstrip.firstChild);
-        var monday = getMonday(currentDay);
-        for (var i = 0; i < 7; i++) {
-          var day = new Date(monday);
-          day.setDate(monday.getDate() + i);
-          var isActive = toInputValue(day) === toInputValue(currentDay);
-          var btn = App.el('button', {
-            type: 'button',
-            className: 'calendar-day-btn' + (isActive ? ' active' : ''),
-            'aria-pressed': isActive ? 'true' : 'false',
-            'aria-label': WEEKDAY_MON_FIRST[i] + ', ' + day.getDate()
-          }, [
-            App.el('span', { className: 'calendar-day-name' }, WEEKDAY_MON_FIRST[i]),
-            App.el('span', { className: 'calendar-day-num' }, String(day.getDate()))
-          ]);
-          (function(d) {
-            btn.addEventListener('click', function() {
-              currentDay = d;
-              updateDateDisplay();
-              updateWeekStrip();
-              loadCalendar();
-            });
-          })(new Date(day));
-          weekstrip.appendChild(btn);
-        }
-      }
-
-      // Compute actual scale bounds: expand if any game/block is outside CLUB_START_HOUR..CLUB_END_HOUR
-      function computeScaleBounds(rooms, day) {
-        var startHour = CLUB_START_HOUR;
-        var endHour = CLUB_END_HOUR;
-        var dayStartMs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0).getTime();
-        var dayEndMs = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 0, 0, 0).getTime();
-        for (var r = 0; r < rooms.length; r++) {
-          var room = rooms[r];
-          var entries = (room.bookings || []).concat(room.blocks || []);
-          for (var e = 0; e < entries.length; e++) {
-            var s = new Date(entries[e].starts_at);
-            var en = new Date(entries[e].ends_at);
-            if (!isNaN(s.getTime())) {
-              if (s.getTime() < dayStartMs) {
-                startHour = 0;
-              } else if (isSameOrNearDay(s, day)) {
-                var sH = s.getHours() + s.getMinutes() / 60;
-                if (sH < startHour) startHour = Math.floor(sH);
-              }
-            }
-            if (!isNaN(en.getTime())) {
-              if (en.getTime() >= dayEndMs) {
-                endHour = 24;
-              } else if (isSameOrNearDay(en, day)) {
-                var eH = en.getHours() + (en.getMinutes() > 0 ? 1 : 0);
-                if (eH > endHour) endHour = eH;
-              }
-            }
-          }
-        }
-        return {
-          start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), startHour),
-          end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), endHour),
-          startHour: startHour,
-          endHour: endHour
-        };
-      }
-
       function isSameOrNearDay(date, day) {
         return date.getFullYear() === day.getFullYear() &&
                date.getMonth() === day.getMonth() &&
@@ -214,252 +117,83 @@
         return (timeMs - bounds.start.getTime()) / (bounds.end.getTime() - bounds.start.getTime());
       }
 
-      function place(startIso, endIso, bounds) {
-        var s = new Date(startIso).getTime();
-        var e = new Date(endIso).getTime();
-        if (isNaN(s) || isNaN(e)) return null;
-        var from = fraction(s, bounds);
-        var to = fraction(e, bounds);
-        // Don't clip — we expanded bounds already, but clamp to [0,1] for safety
-        from = Math.max(0, Math.min(1, from));
-        to = Math.max(0, Math.min(1, to));
-        if (to <= from) return null;
-        return { top: from * 100, height: (to - from) * 100 };
+      function clampedFraction(iso, bounds) {
+        return Math.max(0, Math.min(1, fraction(new Date(iso).getTime(), bounds)));
       }
 
       function durationMinutes(startIso, endIso) {
         return Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000);
       }
 
-
-      // ---- Desktop: table with time column ----
-      function buildDesktopGrid(rooms, day, bounds) {
-        var totalHours = bounds.endHour - bounds.startHour;
-        var CELL_HEIGHT = 60; // px per hour
-        var totalHeight = totalHours * CELL_HEIGHT;
-
-        // Outer wrapper
-        var wrapper = App.el('div', { className: 'cal-table-wrap' });
-
-        // Build header row: "Час" + room names
-        var headerRow = App.el('div', { className: 'cal-table-header' });
-        headerRow.appendChild(App.el('div', { className: 'cal-table-time-col cal-table-header-cell' }, 'Час'));
-        for (var r = 0; r < rooms.length; r++) {
-          var room = rooms[r];
-          var roomHeader = App.el('div', { className: 'cal-table-room-col cal-table-header-cell' }, [
-            App.el('strong', {}, room.name),
-            App.el('span', { className: 'cal-room-capacity' }, '\u0414\u043e ' + room.capacity + ' \u0433\u0440\u0430\u0432\u0446\u0456\u0432')
-          ]);
-          if (room.is_blocked) {
-            roomHeader.appendChild(App.el('span', { className: 'badge badge-full', style: 'margin-left:8px;' }, '\u0417\u0430\u0431\u043b\u043e\u043a\u043e\u0432\u0430\u043d\u0430'));
-          }
-          headerRow.appendChild(roomHeader);
-        }
-        wrapper.appendChild(headerRow);
-
-        // Body: time column + room columns side by side
-        var bodyRow = App.el('div', { className: 'cal-table-body' });
-        bodyRow.style.height = totalHeight + 'px';
-
-        // Time column
-        var timeCol = App.el('div', { className: 'cal-table-time-col cal-table-time-cells' });
-        timeCol.style.height = totalHeight + 'px';
-        for (var h = bounds.startHour; h <= bounds.endHour; h++) {
-          var label = App.el('div', { className: 'cal-hour-label' }, pad(h) + ':00');
-          label.style.top = ((h - bounds.startHour) * CELL_HEIGHT) + 'px';
-          timeCol.appendChild(label);
-        }
-        bodyRow.appendChild(timeCol);
-
-        // Room columns
-        for (var ri = 0; ri < rooms.length; ri++) {
-          var rm = rooms[ri];
-          var roomCol = App.el('div', { className: 'cal-table-room-col cal-table-room-timeline' });
-          roomCol.style.height = totalHeight + 'px';
-
-          // Hour grid lines
-          for (var hh = bounds.startHour; hh <= bounds.endHour; hh++) {
-            var line = App.el('div', { className: 'cal-hour-line' });
-            line.style.top = ((hh - bounds.startHour) * CELL_HEIGHT) + 'px';
-            roomCol.appendChild(line);
-          }
-
-          // Bookings
-          rm.bookings = rm.bookings || [];
-          for (var bi = 0; bi < rm.bookings.length; bi++) {
-            var booking = rm.bookings[bi];
-            var durMins = durationMinutes(booking.starts_at, booking.ends_at);
-            var timeText = App.formatSlot(booking.starts_at, durMins);
-            var startFrac = fraction(new Date(booking.starts_at).getTime(), bounds);
-            var endFrac = fraction(new Date(booking.ends_at).getTime(), bounds);
-            startFrac = Math.max(0, Math.min(1, startFrac));
-            endFrac = Math.max(0, Math.min(1, endFrac));
-            if (endFrac <= startFrac) continue;
-
-            var slotEl = App.el('a', {
-              className: 'cal-slot',
-              href: 'game.html?id=' + encodeURIComponent(booking.game_id),
-              title: booking.title + ', ' + timeText
-            }, [
-              App.el('span', { className: 'cal-slot-time' }, timeText),
-              App.el('span', { className: 'cal-slot-title' }, booking.title),
-              App.el('span', { className: 'cal-slot-meta' }, (booking.system || '') + (booking.current_players !== undefined ? ' \u00b7 ' + booking.current_players + '/' + booking.max_players + ' \u0433\u0440\u0430\u0432\u0446\u0456\u0432' : ''))
-            ]);
-            slotEl.style.top = (startFrac * totalHeight) + 'px';
-            slotEl.style.height = ((endFrac - startFrac) * totalHeight) + 'px';
-            roomCol.appendChild(slotEl);
-          }
-
-          // Blocks
-          rm.blocks = rm.blocks || [];
-          for (var bki = 0; bki < rm.blocks.length; bki++) {
-            var block = rm.blocks[bki];
-            var blockStartFrac = fraction(new Date(block.starts_at).getTime(), bounds);
-            var blockEndFrac = fraction(new Date(block.ends_at).getTime(), bounds);
-            blockStartFrac = Math.max(0, Math.min(1, blockStartFrac));
-            blockEndFrac = Math.max(0, Math.min(1, blockEndFrac));
-            if (blockEndFrac <= blockStartFrac) continue;
-
-            var blockEl = App.el('div', { className: 'cal-block' }, [
-              App.el('span', { className: 'cal-slot-title' }, '\u0411\u043b\u043e\u043a\u0443\u0432\u0430\u043d\u043d\u044f')
-            ]);
-            blockEl.style.top = (blockStartFrac * totalHeight) + 'px';
-            blockEl.style.height = ((blockEndFrac - blockStartFrac) * totalHeight) + 'px';
-            roomCol.appendChild(blockEl);
-          }
-
-          // Now-line
-          if (toInputValue(new Date()) === toInputValue(day)) {
-            var nowNode = App.el('div', { className: 'cal-now-line' });
-            nowNode.style.display = 'none';
-            roomCol.appendChild(nowNode);
-            nowLines.push({ node: nowNode, bounds: {
-              start: bounds.start,
-              end: bounds.end,
-              totalHeight: totalHeight,
-              startHour: bounds.startHour,
-              endHour: bounds.endHour
-            }});
-          }
-
-          bodyRow.appendChild(roomCol);
-        }
-
-        wrapper.appendChild(bodyRow);
-        return wrapper;
+      function filterCalendarRooms(rooms, selectedRoomId) {
+        if (!selectedRoomId) return rooms;
+        return rooms.filter(function (r) { return r.room_id === selectedRoomId; });
       }
 
-      // ---- Mobile: stacked room cards ----
-      function buildMobileCards(rooms, day, bounds) {
-        var fragment = document.createDocumentFragment();
-
-        // Count total bookings for the day
-        var totalBookings = 0;
-        for (var r = 0; r < rooms.length; r++) {
-          totalBookings += (rooms[r].bookings || []).length;
+      // Початок шкали: розширюємо до 0:00 або раніше за 12:00, якщо запис виходить за межі
+      function expandStartHour(startHour, date, day, dayStartMs) {
+        if (Number.isNaN(date.getTime())) return startHour;
+        if (date.getTime() < dayStartMs) return 0;
+        if (isSameOrNearDay(date, day)) {
+          var hour = date.getHours() + date.getMinutes() / 60;
+          if (hour < startHour) return Math.floor(hour);
         }
-        var dayMeta = App.el('p', { className: 'calendar-day-meta' }, [
-          App.el('span', {}, formatLongDate(day).split(',')[0] + ' \u00b7 ' + App.pluralizeGames(totalBookings) + ' \u0437\u0430\u043f\u043b\u0430\u043d\u043e\u0432\u0430\u043d\u0438\u0445')
-        ]);
-        fragment.appendChild(dayMeta);
-
-        for (var ri = 0; ri < rooms.length; ri++) {
-          var room = rooms[ri];
-          room.bookings = room.bookings || [];
-          room.blocks = room.blocks || [];
-
-          var card = App.el('div', { className: 'cal-mobile-card card' });
-
-          var cardHeader = App.el('div', { className: 'cal-mobile-header' }, [
-            App.el('h2', { className: 'cal-mobile-room-name' }, room.name),
-            App.el('p', { className: 'cal-mobile-capacity' }, '\u0414\u043e ' + room.capacity + ' \u0433\u0440\u0430\u0432\u0446\u0456\u0432')
-          ]);
-          if (room.is_blocked) {
-            cardHeader.appendChild(App.el('span', { className: 'badge badge-full' }, '\u0417\u0430\u0431\u043b\u043e\u043a\u043e\u0432\u0430\u043d\u0430'));
-          }
-          card.appendChild(cardHeader);
-
-          // List bookings
-          var entries = [];
-          for (var bi = 0; bi < room.bookings.length; bi++) {
-            entries.push({ kind: 'booking', start: new Date(room.bookings[bi].starts_at).getTime(), data: room.bookings[bi] });
-          }
-          for (var bki = 0; bki < room.blocks.length; bki++) {
-            entries.push({ kind: 'block', start: new Date(room.blocks[bki].starts_at).getTime(), data: room.blocks[bki] });
-          }
-          entries.sort(function(a, b) { return a.start - b.start; });
-
-          for (var ei = 0; ei < entries.length; ei++) {
-            var entry = entries[ei];
-            var data = entry.data;
-            var durMins2 = durationMinutes(data.starts_at, data.ends_at);
-            var timeText2 = App.formatSlot(data.starts_at, durMins2);
-            if (entry.kind === 'booking') {
-              var slotCard = App.el('a', {
-                className: 'cal-mobile-slot',
-                href: 'game.html?id=' + encodeURIComponent(data.game_id)
-              }, [
-                App.el('span', { className: 'cal-slot-time' }, timeText2),
-                App.el('span', { className: 'cal-slot-title' }, data.title),
-                App.el('span', { className: 'cal-slot-meta' }, (data.system || '') + (data.current_players !== undefined ? ' \u00b7 ' + data.current_players + '/' + data.max_players + ' \u0433\u0440\u0430\u0432\u0446\u0456\u0432' : ''))
-              ]);
-              card.appendChild(slotCard);
-            } else {
-              var blockCard = App.el('div', { className: 'cal-mobile-block' }, [
-                App.el('span', { className: 'cal-slot-time' }, timeText2),
-                App.el('span', { className: 'cal-slot-title' }, '\u0411\u043b\u043e\u043a\u0443\u0432\u0430\u043d\u043d\u044f')
-              ]);
-              card.appendChild(blockCard);
-            }
-          }
-
-          // Free time calculation
-          var freeSlots = computeFreeSlots(room, day, bounds);
-          if (freeSlots.length > 0) {
-            var freeText = '\u0412\u0456\u043b\u044c\u043d\u043e: ' + freeSlots.map(function(fs) {
-              return pad(fs.startH) + ':' + pad(fs.startM) + '\u2013' + pad(fs.endH) + ':' + pad(fs.endM);
-            }).join(', ');
-            card.appendChild(App.el('p', { className: 'cal-mobile-free' }, freeText));
-          } else if (entries.length === 0) {
-            card.appendChild(App.el('p', { className: 'cal-mobile-free' }, '\u0412\u0456\u043b\u044c\u043d\u043e: 12:00\u201322:00'));
-          }
-
-          fragment.appendChild(card);
-        }
-
-        // Club hours card (mobile only)
-        var clubCard = App.el('div', { className: 'cal-mobile-club-hours' }, [
-          App.el('strong', {}, '\u041a\u043b\u0443\u0431 \u0432\u0456\u0434\u043a\u0440\u0438\u0442\u0438\u0439 \u0437 12:00 \u0434\u043e 22:00'),
-          App.el('p', {}, '\u0427\u0430\u0441 \u0431\u0435\u0437 \u0437\u0430\u043f\u043b\u0430\u043d\u043e\u0432\u0430\u043d\u0438\u0445 \u0456\u0433\u043e\u0440 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0438\u0439 \u0434\u043b\u044f \u0431\u0440\u043e\u043d\u044e\u0432\u0430\u043d\u043d\u044f.')
-        ]);
-        fragment.appendChild(clubCard);
-
-        return fragment;
+        return startHour;
       }
 
-      function computeFreeSlots(room, day, bounds) {
+      // Кінець шкали: розширюємо до 24:00 або пізніше за 22:00, якщо запис виходить за межі
+      function expandEndHour(endHour, date, day, dayEndMs) {
+        if (Number.isNaN(date.getTime())) return endHour;
+        if (date.getTime() >= dayEndMs) return 24;
+        if (isSameOrNearDay(date, day)) {
+          var hour = date.getHours() + (date.getMinutes() > 0 ? 1 : 0);
+          if (hour > endHour) return hour;
+        }
+        return endHour;
+      }
+
+      // Compute actual scale bounds: expand if any game/block is outside CLUB_START_HOUR..CLUB_END_HOUR
+      function computeScaleBounds(rooms, day) {
+        var startHour = CLUB_START_HOUR;
+        var endHour = CLUB_END_HOUR;
+        var dayStartMs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0).getTime();
+        var dayEndMs = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 0, 0, 0).getTime();
+        for (const room of rooms) {
+          const entries = (room.bookings || []).concat(room.blocks || []);
+          for (const entry of entries) {
+            startHour = expandStartHour(startHour, new Date(entry.starts_at), day, dayStartMs);
+            endHour = expandEndHour(endHour, new Date(entry.ends_at), day, dayEndMs);
+          }
+        }
+        return {
+          start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), startHour),
+          end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), endHour),
+          startHour: startHour,
+          endHour: endHour
+        };
+      }
+
+      function computeFreeSlots(room, day) {
         // Compute free intervals within CLUB_START_HOUR..CLUB_END_HOUR
         var clubStart = new Date(day.getFullYear(), day.getMonth(), day.getDate(), CLUB_START_HOUR, 0).getTime();
         var clubEnd = new Date(day.getFullYear(), day.getMonth(), day.getDate(), CLUB_END_HOUR, 0).getTime();
 
         var busy = [];
         var entries = (room.bookings || []).concat(room.blocks || []);
-        for (var i = 0; i < entries.length; i++) {
-          var s = new Date(entries[i].starts_at).getTime();
-          var e = new Date(entries[i].ends_at).getTime();
-          s = Math.max(s, clubStart);
-          e = Math.min(e, clubEnd);
+        for (const entry of entries) {
+          var s = Math.max(new Date(entry.starts_at).getTime(), clubStart);
+          var e = Math.min(new Date(entry.ends_at).getTime(), clubEnd);
           if (e > s) busy.push([s, e]);
         }
-        busy.sort(function(a, b) { return a[0] - b[0]; });
+        busy.sort(function (a, b) { return a[0] - b[0]; });
 
         var free = [];
         var cursor = clubStart;
-        for (var j = 0; j < busy.length; j++) {
-          if (busy[j][0] > cursor) {
-            free.push(cursor, busy[j][0]);
+        for (const interval of busy) {
+          if (interval[0] > cursor) {
+            free.push(cursor, interval[0]);
           }
-          cursor = Math.max(cursor, busy[j][1]);
+          cursor = Math.max(cursor, interval[1]);
         }
         if (cursor < clubEnd) {
           free.push(cursor, clubEnd);
@@ -468,133 +202,402 @@
         var result = [];
         for (var k = 0; k < free.length; k += 2) {
           var sd = new Date(free[k]);
-          var ed = new Date(free[k+1]);
+          var ed = new Date(free[k + 1]);
           result.push({ startH: sd.getHours(), startM: sd.getMinutes(), endH: ed.getHours(), endM: ed.getMinutes() });
         }
         return result;
       }
 
-      function filterCalendarRooms(rooms, selectedRoomId) {
-        if (!selectedRoomId) return rooms;
-        return rooms.filter(function (r) { return r.room_id === selectedRoomId; });
+      // Текст «Система · 3/5 гравців» для слота гри
+      function slotMetaText(item) {
+        var text = item.system || '';
+        if (item.current_players !== undefined) {
+          text += ' · ' + item.current_players + '/' + item.max_players + ' гравців';
+        }
+        return text;
       }
 
-      function getFilteredRooms(rooms) {
-        var filterVal = roomFilter.value;
-        var filtered = filterCalendarRooms(rooms, filterVal);
-        if (filterVal && filtered.length === 0 && rooms.length > 0) {
-          roomFilter.value = '';
-          return rooms;
-        }
-        return filtered;
+      function blockedBadge(extraAttrs) {
+        var attrs = Object.assign({ className: 'badge badge-full' }, extraAttrs || {});
+        return App.el('span', attrs, 'Заблокована');
       }
 
-      function renderRooms(rooms, day) {
-        while (grid.firstChild) grid.removeChild(grid.firstChild);
-        nowLines = [];
-
-        var filtered = getFilteredRooms(rooms);
-        grid.style.setProperty('--calendar-cols', String(Math.max(filtered.length, 1)));
-        if (filtered.length === 0) {
-          grid.appendChild(App.el('p', { className: 'empty-state' }, '\u041d\u0435\u043c\u0430\u0454 \u043a\u0456\u043c\u043d\u0430\u0442 \u0434\u043b\u044f \u0432\u0456\u0434\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u043d\u044f.'));
-          return;
-        }
-
-        var bounds = computeScaleBounds(filtered, day);
-
-        var isMobile = window.innerWidth <= 768;
-        if (isMobile) {
-          grid.classList.add('cal-mobile-view');
-          grid.classList.remove('cal-desktop-view');
-          grid.appendChild(buildMobileCards(filtered, day, bounds));
-        } else {
-          grid.classList.add('cal-desktop-view');
-          grid.classList.remove('cal-mobile-view');
-          grid.appendChild(buildDesktopGrid(filtered, day, bounds));
-        }
-        updateNowLines();
+      function capacityText(room) {
+        return 'До ' + room.capacity + ' гравців';
       }
 
-      function updateNowLines() {
-        var now = new Date();
-        for (var i = 0; i < nowLines.length; i++) {
-          var item = nowLines[i];
-          var bounds = item.bounds;
-          var totalH = bounds.endHour - bounds.startHour;
-          var nowHour = now.getHours() + now.getMinutes() / 60;
-          var frac = (nowHour - bounds.startHour) / totalH;
-          if (frac >= 0 && frac <= 1) {
-            item.node.style.top = (frac * bounds.totalHeight) + 'px';
-            item.node.style.display = 'block';
-          } else {
-            item.node.style.display = 'none';
+      // ---- Desktop: table with time column ----
+      function buildRoomHeaderCell(room) {
+        var cell = App.el('div', { className: 'cal-table-room-col cal-table-header-cell' }, [
+          App.el('strong', {}, room.name),
+          App.el('span', { className: 'cal-room-capacity' }, capacityText(room))
+        ]);
+        if (room.is_blocked) {
+          cell.appendChild(blockedBadge({ style: 'margin-left:8px;' }));
+        }
+        return cell;
+      }
+
+      function buildTimeColumn(bounds, totalHeight) {
+        var timeCol = App.el('div', { className: 'cal-table-time-col cal-table-time-cells' });
+        timeCol.style.height = totalHeight + 'px';
+        for (var h = bounds.startHour; h <= bounds.endHour; h++) {
+          var label = App.el('div', { className: 'cal-hour-label' }, pad(h) + ':00');
+          label.style.top = ((h - bounds.startHour) * CELL_HEIGHT) + 'px';
+          timeCol.appendChild(label);
+        }
+        return timeCol;
+      }
+
+      // Позиціонує елемент на шкалі; false, якщо інтервал порожній
+      function positionOnScale(el, startIso, endIso, bounds, totalHeight) {
+        var startFrac = clampedFraction(startIso, bounds);
+        var endFrac = clampedFraction(endIso, bounds);
+        if (endFrac <= startFrac) return false;
+        el.style.top = (startFrac * totalHeight) + 'px';
+        el.style.height = ((endFrac - startFrac) * totalHeight) + 'px';
+        return true;
+      }
+
+      function buildBookingSlot(booking, bounds, totalHeight) {
+        var timeText = App.formatSlot(booking.starts_at, durationMinutes(booking.starts_at, booking.ends_at));
+        var slotEl = App.el('a', {
+          className: 'cal-slot',
+          href: 'game.html?id=' + encodeURIComponent(booking.game_id),
+          title: booking.title + ', ' + timeText
+        }, [
+          App.el('span', { className: 'cal-slot-time' }, timeText),
+          App.el('span', { className: 'cal-slot-title' }, booking.title),
+          App.el('span', { className: 'cal-slot-meta' }, slotMetaText(booking))
+        ]);
+        return positionOnScale(slotEl, booking.starts_at, booking.ends_at, bounds, totalHeight) ? slotEl : null;
+      }
+
+      function buildBlockSlot(block, bounds, totalHeight) {
+        var blockEl = App.el('div', { className: 'cal-block' }, [
+          App.el('span', { className: 'cal-slot-title' }, 'Блокування')
+        ]);
+        return positionOnScale(blockEl, block.starts_at, block.ends_at, bounds, totalHeight) ? blockEl : null;
+      }
+
+      function buildRoomColumn(room, day, bounds, totalHeight, nowLines) {
+        var roomCol = App.el('div', { className: 'cal-table-room-col cal-table-room-timeline' });
+        roomCol.style.height = totalHeight + 'px';
+
+        // Hour grid lines
+        for (var hh = bounds.startHour; hh <= bounds.endHour; hh++) {
+          var line = App.el('div', { className: 'cal-hour-line' });
+          line.style.top = ((hh - bounds.startHour) * CELL_HEIGHT) + 'px';
+          roomCol.appendChild(line);
+        }
+
+        room.bookings = room.bookings || [];
+        room.blocks = room.blocks || [];
+        var slots = room.bookings.map(function (b) { return buildBookingSlot(b, bounds, totalHeight); })
+          .concat(room.blocks.map(function (b) { return buildBlockSlot(b, bounds, totalHeight); }));
+        for (const slot of slots) {
+          if (slot) roomCol.appendChild(slot);
+        }
+
+        // Now-line
+        if (toInputValue(new Date()) === toInputValue(day)) {
+          var nowNode = App.el('div', { className: 'cal-now-line' });
+          nowNode.style.display = 'none';
+          roomCol.appendChild(nowNode);
+          nowLines.push({ node: nowNode, bounds: {
+            start: bounds.start,
+            end: bounds.end,
+            totalHeight: totalHeight,
+            startHour: bounds.startHour,
+            endHour: bounds.endHour
+          }});
+        }
+        return roomCol;
+      }
+
+      function buildDesktopGrid(rooms, day, bounds, nowLines) {
+        var totalHeight = (bounds.endHour - bounds.startHour) * CELL_HEIGHT;
+        var wrapper = App.el('div', { className: 'cal-table-wrap' });
+
+        // Header row: "Час" + room names
+        var headerRow = App.el('div', { className: 'cal-table-header' });
+        headerRow.appendChild(App.el('div', { className: 'cal-table-time-col cal-table-header-cell' }, 'Час'));
+        for (const room of rooms) {
+          headerRow.appendChild(buildRoomHeaderCell(room));
+        }
+        wrapper.appendChild(headerRow);
+
+        // Body: time column + room columns side by side
+        var bodyRow = App.el('div', { className: 'cal-table-body' });
+        bodyRow.style.height = totalHeight + 'px';
+        bodyRow.appendChild(buildTimeColumn(bounds, totalHeight));
+        for (const room of rooms) {
+          bodyRow.appendChild(buildRoomColumn(room, day, bounds, totalHeight, nowLines));
+        }
+        wrapper.appendChild(bodyRow);
+        return wrapper;
+      }
+
+      // ---- Mobile: stacked room cards ----
+      function buildMobileEntries(room) {
+        var entries = [];
+        for (const booking of room.bookings) {
+          entries.push({ kind: 'booking', start: new Date(booking.starts_at).getTime(), data: booking });
+        }
+        for (const block of room.blocks) {
+          entries.push({ kind: 'block', start: new Date(block.starts_at).getTime(), data: block });
+        }
+        entries.sort(function (a, b) { return a.start - b.start; });
+        return entries;
+      }
+
+      function buildMobileEntryEl(entry) {
+        var data = entry.data;
+        var timeText = App.formatSlot(data.starts_at, durationMinutes(data.starts_at, data.ends_at));
+        if (entry.kind === 'booking') {
+          return App.el('a', {
+            className: 'cal-mobile-slot',
+            href: 'game.html?id=' + encodeURIComponent(data.game_id)
+          }, [
+            App.el('span', { className: 'cal-slot-time' }, timeText),
+            App.el('span', { className: 'cal-slot-title' }, data.title),
+            App.el('span', { className: 'cal-slot-meta' }, slotMetaText(data))
+          ]);
+        }
+        return App.el('div', { className: 'cal-mobile-block' }, [
+          App.el('span', { className: 'cal-slot-time' }, timeText),
+          App.el('span', { className: 'cal-slot-title' }, 'Блокування')
+        ]);
+      }
+
+      function buildFreeTimeNode(room, day, entriesCount) {
+        var freeSlots = computeFreeSlots(room, day);
+        var freeText = null;
+        if (freeSlots.length > 0) {
+          freeText = 'Вільно: ' + freeSlots.map(function (fs) {
+            return pad(fs.startH) + ':' + pad(fs.startM) + '–' + pad(fs.endH) + ':' + pad(fs.endM);
+          }).join(', ');
+        } else if (entriesCount === 0) {
+          freeText = 'Вільно: 12:00–22:00';
+        }
+        return freeText === null ? null : App.el('p', { className: 'cal-mobile-free' }, freeText);
+      }
+
+      function buildMobileRoomCard(room, day) {
+        room.bookings = room.bookings || [];
+        room.blocks = room.blocks || [];
+
+        var cardHeader = App.el('div', { className: 'cal-mobile-header' }, [
+          App.el('h2', { className: 'cal-mobile-room-name' }, room.name),
+          App.el('p', { className: 'cal-mobile-capacity' }, capacityText(room))
+        ]);
+        if (room.is_blocked) {
+          cardHeader.appendChild(blockedBadge());
+        }
+        var card = App.el('div', { className: 'cal-mobile-card card' }, [cardHeader]);
+
+        var entries = buildMobileEntries(room);
+        for (const entry of entries) {
+          card.appendChild(buildMobileEntryEl(entry));
+        }
+        var freeNode = buildFreeTimeNode(room, day, entries.length);
+        if (freeNode) card.appendChild(freeNode);
+        return card;
+      }
+
+      function buildMobileCards(rooms, day) {
+        var fragment = document.createDocumentFragment();
+
+        // Count total bookings for the day
+        var totalBookings = 0;
+        for (const room of rooms) {
+          totalBookings += (room.bookings || []).length;
+        }
+        fragment.appendChild(App.el('p', { className: 'calendar-day-meta' }, [
+          App.el('span', {}, formatLongDate(day).split(',')[0] + ' · ' + App.pluralizeGames(totalBookings) + ' запланованих')
+        ]));
+
+        for (const room of rooms) {
+          fragment.appendChild(buildMobileRoomCard(room, day));
+        }
+
+        // Club hours card (mobile only)
+        fragment.appendChild(App.el('div', { className: 'cal-mobile-club-hours' }, [
+          App.el('strong', {}, 'Клуб відкритий з 12:00 до 22:00'),
+          App.el('p', {}, 'Час без запланованих ігор доступний для бронювання.')
+        ]));
+        return fragment;
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        App.renderNav();
+
+        // Перевіряємо роль для кнопки "Створити гру"
+        var session = App.getSession();
+        if (session && (session.role === 'master' || session.role === 'owner')) {
+          var wrap = document.getElementById('calendar-create-btn-wrap');
+          if (wrap) wrap.style.display = 'block';
+        }
+
+        // Поточна дата (як hidden state)
+        var currentDay = new Date();
+        currentDay.setHours(0, 0, 0, 0);
+
+        var dateDisplay = document.getElementById('calendar-date-display');
+        var prevBtn = document.getElementById('prev-day-btn');
+        var nextBtn = document.getElementById('next-day-btn');
+        var roomFilter = document.getElementById('calendar-room-filter');
+        var weekstrip = document.getElementById('calendar-weekstrip');
+        var errorContainer = document.getElementById('error-message');
+        var loadingState = document.getElementById('loading-state');
+        var grid = document.getElementById('calendar-grid');
+
+        var loadSeq = 0;
+        var nowLines = [];
+        var allRooms = [];
+
+        function updateDateDisplay() {
+          dateDisplay.textContent = formatLongDate(currentDay);
+        }
+
+        function selectDay(day) {
+          currentDay = day;
+          updateDateDisplay();
+          updateWeekStrip();
+          loadCalendar();
+        }
+
+        function updateWeekStrip() {
+          weekstrip.replaceChildren();
+          var monday = getMonday(currentDay);
+          for (var i = 0; i < 7; i++) {
+            var day = new Date(monday);
+            day.setDate(monday.getDate() + i);
+            var isActive = toInputValue(day) === toInputValue(currentDay);
+            var btn = App.el('button', {
+              type: 'button',
+              className: 'calendar-day-btn' + (isActive ? ' active' : ''),
+              'aria-pressed': isActive ? 'true' : 'false',
+              'aria-label': WEEKDAY_MON_FIRST[i] + ', ' + day.getDate()
+            }, [
+              App.el('span', { className: 'calendar-day-name' }, WEEKDAY_MON_FIRST[i]),
+              App.el('span', { className: 'calendar-day-num' }, String(day.getDate()))
+            ]);
+            btn.addEventListener('click', selectDay.bind(null, new Date(day)));
+            weekstrip.appendChild(btn);
           }
         }
-      }
 
-      async function loadCalendar() {
-        var seq = ++loadSeq;
-        App.showError(null, errorContainer);
-        loadingState.style.display = 'block';
+        function getFilteredRooms(rooms) {
+          var filterVal = roomFilter.value;
+          var filtered = filterCalendarRooms(rooms, filterVal);
+          if (filterVal && filtered.length === 0 && rooms.length > 0) {
+            roomFilter.value = '';
+            return rooms;
+          }
+          return filtered;
+        }
 
-        var dayStart = new Date(currentDay);
-        var dayEnd = new Date(currentDay.getFullYear(), currentDay.getMonth(), currentDay.getDate() + 1);
-        var path = '/rooms/calendar?starts_at=' + encodeURIComponent(dayStart.toISOString()) +
-          '&ends_at=' + encodeURIComponent(dayEnd.toISOString());
-
-        try {
-          var data = await App.api('GET', path);
-          if (seq !== loadSeq) return;
-          loadingState.style.display = 'none';
-          allRooms = (data && data.rooms) || [];
-
-          // Populate room filter (once)
-          if (roomFilter.options.length <= 1) {
-            for (var i = 0; i < allRooms.length; i++) {
-              var opt = document.createElement('option');
-              opt.value = allRooms[i].room_id;
-              opt.textContent = allRooms[i].name;
-              roomFilter.appendChild(opt);
+        function updateNowLines() {
+          var now = new Date();
+          var nowHour = now.getHours() + now.getMinutes() / 60;
+          for (const item of nowLines) {
+            var bounds = item.bounds;
+            var frac = (nowHour - bounds.startHour) / (bounds.endHour - bounds.startHour);
+            if (frac >= 0 && frac <= 1) {
+              item.node.style.top = (frac * bounds.totalHeight) + 'px';
+              item.node.style.display = 'block';
+            } else {
+              item.node.style.display = 'none';
             }
           }
-
-          renderRooms(allRooms, currentDay);
-        } catch (err) {
-          if (seq !== loadSeq) return;
-          loadingState.style.display = 'none';
-          while (grid.firstChild) grid.removeChild(grid.firstChild);
-          App.showError(err, errorContainer);
         }
-      }
 
-      function shiftDay(delta) {
-        currentDay.setDate(currentDay.getDate() + delta);
+        function renderRooms(rooms, day) {
+          grid.replaceChildren();
+          nowLines = [];
+
+          var filtered = getFilteredRooms(rooms);
+          grid.style.setProperty('--calendar-cols', String(Math.max(filtered.length, 1)));
+          if (filtered.length === 0) {
+            grid.appendChild(App.el('p', { className: 'empty-state' }, 'Немає кімнат для відображення.'));
+            return;
+          }
+
+          var bounds = computeScaleBounds(filtered, day);
+          var isMobile = window.innerWidth <= 768;
+          grid.classList.toggle('cal-mobile-view', isMobile);
+          grid.classList.toggle('cal-desktop-view', !isMobile);
+          grid.appendChild(isMobile
+            ? buildMobileCards(filtered, day)
+            : buildDesktopGrid(filtered, day, bounds, nowLines));
+          updateNowLines();
+        }
+
+        function populateRoomFilter(rooms) {
+          // Populate room filter (once)
+          if (roomFilter.options.length > 1) return;
+          for (const room of rooms) {
+            var opt = document.createElement('option');
+            opt.value = room.room_id;
+            opt.textContent = room.name;
+            roomFilter.appendChild(opt);
+          }
+        }
+
+        async function loadCalendar() {
+          var seq = ++loadSeq;
+          App.showError(null, errorContainer);
+          loadingState.style.display = 'block';
+
+          var dayStart = new Date(currentDay);
+          var dayEnd = new Date(currentDay.getFullYear(), currentDay.getMonth(), currentDay.getDate() + 1);
+          var path = '/rooms/calendar?starts_at=' + encodeURIComponent(dayStart.toISOString()) +
+            '&ends_at=' + encodeURIComponent(dayEnd.toISOString());
+
+          try {
+            var data = await App.api('GET', path);
+            if (seq !== loadSeq) return;
+            loadingState.style.display = 'none';
+            allRooms = (data && data.rooms) || [];
+            populateRoomFilter(allRooms);
+            renderRooms(allRooms, currentDay);
+          } catch (err) {
+            if (seq !== loadSeq) return;
+            loadingState.style.display = 'none';
+            grid.replaceChildren();
+            App.showError(err, errorContainer);
+          }
+        }
+
+        function shiftDay(delta) {
+          currentDay.setDate(currentDay.getDate() + delta);
+          updateDateDisplay();
+          updateWeekStrip();
+          loadCalendar();
+        }
+
+        prevBtn.addEventListener('click', function () { shiftDay(-1); });
+        nextBtn.addEventListener('click', function () { shiftDay(1); });
+        roomFilter.addEventListener('change', function () {
+          renderRooms(allRooms, currentDay);
+        });
+
+        // Re-render on resize (desktop ↔ mobile switch)
+        var resizeTimer = null;
+        window.addEventListener('resize', function () {
+          if (resizeTimer) clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(function () {
+            renderRooms(allRooms, currentDay);
+          }, 150);
+        });
+
+        // Initial render
         updateDateDisplay();
         updateWeekStrip();
         loadCalendar();
-      }
-
-      prevBtn.addEventListener('click', function () { shiftDay(-1); });
-      nextBtn.addEventListener('click', function () { shiftDay(1); });
-      roomFilter.addEventListener('change', function () {
-        renderRooms(allRooms, currentDay);
+        setInterval(updateNowLines, 60000);
       });
-
-      // Re-render on resize (desktop ↔ mobile switch)
-      var resizeTimer = null;
-      window.addEventListener('resize', function() {
-        if (resizeTimer) clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(function() {
-          renderRooms(allRooms, currentDay);
-        }, 150);
-      });
-
-      // Initial render
-      updateDateDisplay();
-      updateWeekStrip();
-      loadCalendar();
-      setInterval(updateNowLines, 60000);
-    });
   </script>
 </body>
 

@@ -311,8 +311,8 @@ def test_web_calendar_room_filter_uses_room_id(client):
     assert response.status_code == 200
     html = response.text
     assert 'id="calendar-room-filter"' in html
-    assert "allRooms[i].room_id" in html
-    assert "allRooms[i].id" not in html
+    assert "opt.value = room.room_id" in html
+    assert "opt.value = room.id" not in html
     assert "r.room_id === selectedRoomId" in html
     assert "filterCalendarRooms" in html
     assert "--calendar-cols" in html
