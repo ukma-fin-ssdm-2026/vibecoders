@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run_ci: ${{ steps.filter.outputs.run_ci }}
+      run_mysql: ${{ steps.filter.outputs.run_mysql }}
 
     steps:
     - name: Checkout pull request
@@ -23,7 +24,7 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Detect non-Markdown changes
+    - name: Detect non-Markdown and MySQL-relevant changes
       id: filter
       env:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -36,9 +37,16 @@ jobs:
         else
           echo "run_ci=false" >> "$GITHUB_OUTPUT"
         fi
+        if printf '%s\n' "$changed_files" | grep -qE '^(src/api/|docker-compose\.yml$|\.github/workflows/ci\.yml$)'; then
+          echo "run_mysql=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "run_mysql=false" >> "$GITHUB_OUTPUT"
+        fi
 
   test-mysql:
     name: Tests on MySQL
+    needs: docs_filter
+    if: ${{ always() && (github.event_name != 'pull_request' || needs.docs_filter.result != 'success' || needs.docs_filter.outputs.run_mysql == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
