@@ -187,7 +187,7 @@
       return elem;
     },
 
-    api: async function (method, path, body) {
+    api: async function (method, path, body, opts) {
       var session = App.getSession();
       var headers = {};
       var options = {
@@ -200,9 +200,15 @@
       }
 
       if (body !== undefined && body !== null) {
-        headers['Content-Type'] = 'application/json';
-        options.body = JSON.stringify(body);
+        if (typeof FormData !== 'undefined' && body instanceof FormData) {
+          // Без Content-Type: браузер сам додасть boundary для multipart (X5).
+          options.body = body;
+        } else {
+          headers['Content-Type'] = 'application/json';
+          options.body = JSON.stringify(body);
+        }
       }
+      var wantBlob = !!(opts && opts.blob);
 
       var cleanPath = path.charAt(0) === '/' ? path : '/' + path;
 
@@ -241,7 +247,9 @@
           throw netError;
         }
 
-        if (response.status !== 204) {
+        if (wantBlob && response.ok) {
+          data = await response.blob();
+        } else if (response.status !== 204) {
           var contentType = response.headers.get('content-type');
           if (contentType && contentType.indexOf('application/json') !== -1) {
             try {
@@ -302,6 +310,42 @@
       }
 
       return data;
+    },
+
+    AVATAR_TYPES: ['image/png', 'image/jpeg', 'image/webp'],
+    AVATAR_MAX_BYTES: 1024 * 1024,
+
+    // X5: швидка перевірка до відправки; остаточну перевірку за байтами робить сервер.
+    validateAvatarFile: function (file) {
+      if (!file) return 'Оберіть файл зображення';
+      if (App.AVATAR_TYPES.indexOf(file.type) === -1) {
+        return 'Підтримуються лише PNG, JPEG і WebP';
+      }
+      if (file.size > App.AVATAR_MAX_BYTES) {
+        return 'Розмір аватара не може перевищувати 1 МБ';
+      }
+      return null;
+    },
+
+    uploadAvatar: function (file) {
+      var form = new FormData();
+      form.append('file', file);
+      return App.api('POST', '/users/me/avatar', form);
+    },
+
+    deleteAvatar: function () {
+      return App.api('DELETE', '/users/me/avatar');
+    },
+
+    // Зображення потребує заголовка Bearer, тому <img src> не підходить: беремо blob через fetch.
+    // 404 (аватара немає) повертає null.
+    fetchAvatarBlob: async function (userId) {
+      try {
+        return await App.api('GET', '/users/' + encodeURIComponent(userId) + '/avatar', null, { blob: true });
+      } catch (err) {
+        if (err && err.status === 404) return null;
+        throw err;
+      }
     },
 
     describeError: function (err) {
