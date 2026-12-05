@@ -2,6 +2,7 @@
 source = src/api
 omit =
     src/api/tests/*
+    src/api/migrations/*
     src/api/generate_openapi.py
 
 [report]
