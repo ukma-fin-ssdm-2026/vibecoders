@@ -12,6 +12,8 @@ entity "users" as users {
   * role : VARCHAR(32)
     contacts : VARCHAR(500) <<чутливі дані>>
     avatar_url : VARCHAR(2048)
+    avatar : BLOB <<nullable, чутливі дані>>
+    avatar_mime : VARCHAR(32) <<nullable>>
     is_blocked : BOOLEAN
     failed_login_attempts : INT
     locked_until : DATETIME(6)

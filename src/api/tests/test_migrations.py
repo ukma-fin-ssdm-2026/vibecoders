@@ -61,9 +61,12 @@ def test_upgrade_is_idempotent(sqlite_engine):
 
 
 @pytest.mark.technical
-def test_legacy_database_created_by_create_all_is_stamped_and_keeps_data(sqlite_engine):
-    Base.metadata.create_all(bind=sqlite_engine)
+def test_legacy_database_is_stamped_and_keeps_data(sqlite_engine):
+    config = alembic_config()
     with sqlite_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, db.BASELINE_REVISION)
+        connection.execute(text("DROP TABLE alembic_version"))
         connection.execute(
             text(
                 "INSERT INTO users (id, email, password_hash, name, role, is_blocked, failed_login_attempts) "
@@ -76,6 +79,33 @@ def test_legacy_database_created_by_create_all_is_stamped_and_keeps_data(sqlite_
     assert current_revision(sqlite_engine) == head_revision()
     with sqlite_engine.connect() as connection:
         assert connection.execute(text("SELECT email FROM users WHERE id = 'user_9'")).scalar_one() == "old@club.test"
+        assert connection.execute(text("SELECT avatar FROM users WHERE id = 'user_9'")).scalar_one() is None
+
+
+@pytest.mark.technical
+def test_downgrade_avatar_migration_preserves_baseline_schema_and_user_data(sqlite_engine):
+    run_migrations(sqlite_engine)
+    with sqlite_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO users (id, email, password_hash, name, role, is_blocked, "
+                "failed_login_attempts, avatar, avatar_mime) "
+                "VALUES ('user_9', 'old@club.test', 'hash', 'Стара', 'player', 0, 0, :avatar, 'image/png')"
+            ),
+            {"avatar": b"\x89PNG\r\n\x1a\n"},
+        )
+
+    config = alembic_config()
+    with sqlite_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, db.BASELINE_REVISION)
+
+    columns = {column["name"] for column in inspect(sqlite_engine).get_columns("users")}
+    assert "avatar" not in columns
+    assert "avatar_mime" not in columns
+    with sqlite_engine.connect() as connection:
+        assert connection.execute(text("SELECT email FROM users WHERE id = 'user_9'")).scalar_one() == "old@club.test"
+    assert current_revision(sqlite_engine) == db.BASELINE_REVISION
 
 
 @pytest.mark.technical
