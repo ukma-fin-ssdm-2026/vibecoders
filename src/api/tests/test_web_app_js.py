@@ -321,7 +321,6 @@ console.log(JSON.stringify({
     }
 
 
-@pytest.mark.technical
 @needs_node
 @pytest.mark.requirement("FR-012")
 def test_avatar_file_validation_rejects_wrong_type_and_large_files():
@@ -345,7 +344,6 @@ console.log(JSON.stringify({
     assert result["none"] == "Оберіть файл зображення"
 
 
-@pytest.mark.technical
 @needs_node
 @pytest.mark.requirement("FR-012")
 def test_upload_avatar_sends_form_data_without_json_content_type():
@@ -374,7 +372,6 @@ def test_upload_avatar_sends_form_data_without_json_content_type():
     assert "Content-Type" not in result["headers"]
 
 
-@pytest.mark.technical
 @needs_node
 @pytest.mark.requirement("FR-012")
 def test_fetch_avatar_blob_returns_blob_with_bearer_and_null_on_404():
@@ -411,7 +408,6 @@ def test_fetch_avatar_blob_returns_blob_with_bearer_and_null_on_404():
     assert result["calls"][0]["auth"] == "Bearer tok"
 
 
-@pytest.mark.technical
 @needs_node
 @pytest.mark.requirement("FR-012")
 @pytest.mark.parametrize(
