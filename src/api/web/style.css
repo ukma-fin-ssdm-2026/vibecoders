@@ -1451,6 +1451,20 @@ input[type="datetime-local"].error {
   object-fit: cover;
 }
 
+.avatar-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.avatar-file-preview {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 /* ============================================================
    CREATE-GAME FORM: 2-column layout
    ============================================================ */

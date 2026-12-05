@@ -46,6 +46,16 @@
           <img id="avatar-image" alt="Аватар профілю">
         </div>
 
+        <div id="avatar-upload" class="form-group avatar-upload">
+          <label for="avatar-file">Фото профілю (PNG, JPEG або WebP, до 1 МБ)</label>
+          <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp">
+          <img id="avatar-file-preview" class="avatar-file-preview" alt="Попередній перегляд нового фото" style="display: none;">
+          <div class="form-actions">
+            <button type="button" id="avatar-upload-btn" class="btn btn-primary btn-sm" disabled>Завантажити</button>
+            <button type="button" id="avatar-delete-btn" class="btn btn-secondary btn-sm" style="display: none;">Видалити</button>
+          </div>
+        </div>
+
         <form id="profile-form" novalidate>
           <div class="form-group">
             <label for="profile-name">Ім'я</label>
@@ -86,6 +96,13 @@
       var avatarUrlInput = document.getElementById('profile-avatar-url');
       var avatarPreview = document.getElementById('avatar-preview');
       var avatarImage = document.getElementById('avatar-image');
+      var avatarFileInput = document.getElementById('avatar-file');
+      var avatarFilePreview = document.getElementById('avatar-file-preview');
+      var avatarUploadBtn = document.getElementById('avatar-upload-btn');
+      var avatarDeleteBtn = document.getElementById('avatar-delete-btn');
+      var currentUserId = null;
+      var storedAvatarUrl = null;
+      var pendingPreviewUrl = null;
       var form = document.getElementById('profile-form');
       var saveButton = document.getElementById('save-profile-btn');
 
@@ -99,7 +116,46 @@
         return labels[role] || role || '';
       }
 
+      function revokeStoredAvatar() {
+        if (storedAvatarUrl) {
+          URL.revokeObjectURL(storedAvatarUrl);
+          storedAvatarUrl = null;
+        }
+      }
+
+      function clearPendingPreview() {
+        if (pendingPreviewUrl) {
+          URL.revokeObjectURL(pendingPreviewUrl);
+          pendingPreviewUrl = null;
+        }
+        avatarFilePreview.removeAttribute('src');
+        avatarFilePreview.style.display = 'none';
+        avatarFileInput.value = '';
+        avatarUploadBtn.disabled = true;
+      }
+
+      // Завантажений аватар (blob з API) має пріоритет над текстовим URL.
+      async function refreshUploadedAvatar() {
+        revokeStoredAvatar();
+        var blob = null;
+        try {
+          blob = await App.fetchAvatarBlob(currentUserId);
+        } catch (err) {
+          App.showError(err, errorContainer);
+        }
+        if (blob) {
+          storedAvatarUrl = URL.createObjectURL(blob);
+          avatarImage.setAttribute('src', storedAvatarUrl);
+          avatarPreview.style.display = 'block';
+          avatarDeleteBtn.style.display = '';
+        } else {
+          avatarDeleteBtn.style.display = 'none';
+          updateAvatarPreview(avatarUrlInput.value.trim());
+        }
+      }
+
       function updateAvatarPreview(value) {
+        if (storedAvatarUrl) return;
         avatarPreview.style.display = 'none';
         avatarImage.removeAttribute('src');
         if (!value) return;
@@ -115,6 +171,7 @@
       }
 
       function showProfile(profile) {
+        currentUserId = profile.id;
         profileId.textContent = profile.id || '';
         profileEmail.textContent = profile.email || '';
         profileRole.textContent = roleLabel(profile.role);
@@ -131,6 +188,7 @@
         try {
           var profile = await App.api('GET', '/users/me');
           showProfile(profile);
+          await refreshUploadedAvatar();
         } catch (err) {
           loadingState.style.display = 'none';
           App.showError(err, errorContainer);
@@ -177,12 +235,74 @@
             avatar_url: avatarUrl || null
           });
           showProfile(updated);
+          await refreshUploadedAvatar();
           statusContainer.textContent = 'Профіль оновлено';
           statusContainer.style.display = 'block';
         } catch (err) {
           App.showError(err, errorContainer);
         } finally {
           saveButton.disabled = false;
+        }
+      });
+
+      avatarFileInput.addEventListener('change', function () {
+        App.showError(null, errorContainer);
+        statusContainer.style.display = 'none';
+        var file = avatarFileInput.files && avatarFileInput.files[0];
+        if (pendingPreviewUrl) {
+          URL.revokeObjectURL(pendingPreviewUrl);
+          pendingPreviewUrl = null;
+        }
+        avatarFilePreview.removeAttribute('src');
+        avatarFilePreview.style.display = 'none';
+        avatarUploadBtn.disabled = true;
+        if (!file) return;
+        var problem = App.validateAvatarFile(file);
+        if (problem) {
+          App.showError(new Error(problem), errorContainer);
+          avatarFileInput.value = '';
+          return;
+        }
+        pendingPreviewUrl = URL.createObjectURL(file);
+        avatarFilePreview.setAttribute('src', pendingPreviewUrl);
+        avatarFilePreview.style.display = 'block';
+        avatarUploadBtn.disabled = false;
+      });
+
+      avatarUploadBtn.addEventListener('click', async function () {
+        App.showError(null, errorContainer);
+        var file = avatarFileInput.files && avatarFileInput.files[0];
+        var problem = App.validateAvatarFile(file);
+        if (problem) {
+          App.showError(new Error(problem), errorContainer);
+          return;
+        }
+        avatarUploadBtn.disabled = true;
+        try {
+          await App.uploadAvatar(file);
+          clearPendingPreview();
+          await refreshUploadedAvatar();
+          statusContainer.textContent = 'Аватар завантажено';
+          statusContainer.style.display = 'block';
+        } catch (err) {
+          avatarUploadBtn.disabled = false;
+          App.showError(err, errorContainer);
+        }
+      });
+
+      avatarDeleteBtn.addEventListener('click', async function () {
+        App.showError(null, errorContainer);
+        avatarDeleteBtn.disabled = true;
+        try {
+          await App.deleteAvatar();
+          revokeStoredAvatar();
+          await refreshUploadedAvatar();
+          statusContainer.textContent = 'Аватар видалено';
+          statusContainer.style.display = 'block';
+        } catch (err) {
+          App.showError(err, errorContainer);
+        } finally {
+          avatarDeleteBtn.disabled = false;
         }
       });
 
