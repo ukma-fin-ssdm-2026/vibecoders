@@ -38,7 +38,7 @@
 
       <!-- Вміст для власника -->
       <div id="admin-view" style="display: none;">
-        <div id="status-message" class="alert alert-success" style="display: none;" role="status"></div>
+        <output id="status-message" class="alert alert-success" style="display: none;"></output>
         <div id="error-message" class="alert alert-error" style="display: none;" role="alert"></div>
 
         <section id="users-section" class="card admin-section" hidden>
@@ -142,12 +142,6 @@
         statusContainer.style.display = 'block';
       }
 
-      function clearNode(node) {
-        while (node.firstChild) {
-          node.removeChild(node.firstChild);
-        }
-      }
-
       function period(block) {
         return App.formatDateTime(block.starts_at) + ' — ' + App.formatDateTime(block.ends_at);
       }
@@ -156,21 +150,71 @@
 
       function fillRoomSelect(rooms) {
         var previous = blockRoom.value;
-        clearNode(blockRoom);
-        for (var i = 0; i < rooms.length; i++) {
-          blockRoom.appendChild(App.el('option', { value: rooms[i].room_id }, rooms[i].name));
+        blockRoom.replaceChildren();
+        for (const room of rooms) {
+          blockRoom.appendChild(App.el('option', { value: room.room_id }, room.name));
         }
         if (previous) {
           blockRoom.value = previous;
         }
       }
 
+      // MAINT-001 / U9: зміна назви й місткості кімнати через PATCH /rooms/{id}
+      function buildRoomForm(room) {
+        var nameId = 'room-name-' + room.room_id;
+        var capId = 'room-capacity-' + room.room_id;
+        var nameInput = App.el('input', {
+          type: 'text', id: nameId, maxlength: '100', required: 'required', value: room.name
+        });
+        var capInput = App.el('input', {
+          type: 'number', id: capId, min: '1', step: '1', required: 'required', value: String(room.capacity)
+        });
+        var saveBtn = App.el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, 'Зберегти');
+        return App.el('form', {
+          className: 'room-edit-form',
+          novalidate: 'novalidate',
+          'data-room-id': room.room_id,
+          onsubmit: async function (event) {
+            event.preventDefault();
+            var name = nameInput.value.trim();
+            var capacity = Number.parseInt(capInput.value, 10);
+            clearMessages();
+            if (!name) {
+              App.showError({ message: 'Назва кімнати не може бути порожньою' }, errorContainer);
+              return;
+            }
+            if (!Number.isInteger(capacity) || capacity < 1) {
+              App.showError({ message: 'Місткість має бути цілим числом не менше 1' }, errorContainer);
+              return;
+            }
+            saveBtn.disabled = true;
+            try {
+              await App.api('PATCH', '/rooms/' + encodeURIComponent(room.room_id), {
+                name: name, capacity: capacity
+              });
+              showStatus('Кімнату «' + name + '» збережено');
+              await loadRooms();
+            } catch (err) {
+              App.showError(err, errorContainer);
+              saveBtn.disabled = false;
+            }
+          }
+        }, [
+          App.el('div', { className: 'form-group' }, [
+            App.el('label', { 'for': nameId }, 'Назва'), nameInput
+          ]),
+          App.el('div', { className: 'form-group' }, [
+            App.el('label', { 'for': capId }, 'Місткість'), capInput
+          ]),
+          saveBtn
+        ]);
+      }
+
       function renderRooms(rooms) {
-        clearNode(roomsList);
+        roomsList.replaceChildren();
         roomsLoading.style.display = 'none';
 
-        for (var i = 0; i < rooms.length; i++) {
-          var room = rooms[i];
+        for (const room of rooms) {
           var head = App.el('div', { className: 'admin-room-head' }, [
             App.el('strong', {}, room.name),
             App.el('span', { className: 'game-meta' }, 'Місткість: ' + room.capacity),
@@ -186,17 +230,16 @@
               'data-room-id': room.room_id,
               'data-room-name': room.name,
               onclick: function () {
-                handleUnblockRoom(this.getAttribute('data-room-id'), this.getAttribute('data-room-name'));
+                handleUnblockRoom(this.dataset.roomId, this.dataset.roomName);
               }
             }, 'Розблокувати'));
           }
 
-          var li = App.el('li', { className: 'admin-room' }, [head]);
+          var li = App.el('li', { className: 'admin-room' }, [head, buildRoomForm(room)]);
 
           if (room.blocks.length > 0) {
             var blockList = App.el('ul', { className: 'admin-block-list' });
-            for (var j = 0; j < room.blocks.length; j++) {
-              var block = room.blocks[j];
+            for (const block of room.blocks) {
               blockList.appendChild(App.el('li', {}, [
                 App.el('span', {}, 'Блокування: ' + period(block)),
                 App.el('button', {
@@ -205,7 +248,7 @@
                   'data-room-id': room.room_id,
                   'data-block-id': String(block.id),
                   onclick: function () {
-                    handleDeleteBlock(this.getAttribute('data-room-id'), this.getAttribute('data-block-id'));
+                    handleDeleteBlock(this.dataset.roomId, this.dataset.blockId);
                   }
                 }, 'Скасувати блокування')
               ]));
@@ -222,8 +265,8 @@
           // Без параметрів календар повертає кімнати з усіма блокуваннями
           var data = await App.api('GET', '/rooms/calendar');
           var rooms = (data && data.rooms) || [];
-          for (var i = 0; i < rooms.length; i++) {
-            rooms[i].blocks = rooms[i].blocks || [];
+          for (const room of rooms) {
+            room.blocks = room.blocks || [];
           }
           renderRooms(rooms);
           fillRoomSelect(rooms);
@@ -272,12 +315,12 @@
 
         var from = blockFrom.value ? new Date(blockFrom.value) : null;
         var to = blockTo.value ? new Date(blockTo.value) : null;
-        if (!from || isNaN(from.getTime())) {
+        if (!from || Number.isNaN(from.getTime())) {
           blockFrom.classList.add('error');
           App.showError(new Error('Вкажіть початок періоду'), errorContainer);
           return;
         }
-        if (!to || isNaN(to.getTime())) {
+        if (!to || Number.isNaN(to.getTime())) {
           blockTo.classList.add('error');
           App.showError(new Error('Вкажіть кінець періоду'), errorContainer);
           return;
@@ -358,14 +401,14 @@
       async function loadUsers(reset) {
         if (reset) {
           usersOffset = 0;
-          clearNode(usersTbody);
+          usersTbody.replaceChildren();
         }
         try {
           var path = '/users?limit=' + USERS_PAGE_SIZE + '&offset=' + usersOffset;
           var data = await App.api('GET', path);
           var items = (data && data.items) || [];
-          for (var i = 0; i < items.length; i++) {
-            usersTbody.appendChild(renderUserRow(items[i]));
+          for (const item of items) {
+            usersTbody.appendChild(renderUserRow(item));
           }
           usersOffset += USERS_PAGE_SIZE;
           var hasMore = data && data.pagination && data.pagination.has_more;

@@ -35,8 +35,8 @@
 
       <!-- Повідомлення про помилки та успіх -->
       <div id="error-message" class="alert alert-error" style="display: none;" role="alert"></div>
-      <div id="status-message" class="alert alert-success" style="display: none;" role="status"></div>
-      <div id="enrolled-alert" class="alert alert-success" style="display: none;" role="status">Ви записані на цю гру. До зустрічі за столом!</div>
+      <output id="status-message" class="alert alert-success" style="display: none;"></output>
+      <output id="enrolled-alert" class="alert alert-success" style="display: none;">Ви записані на цю гру. До зустрічі за столом!</output>
 
       <!-- Основна двоколонкова сітка деталей гри -->
       <div id="game-details" class="game-detail-layout" style="display: none;">
@@ -142,6 +142,55 @@
 
   <script src="app.js"></script>
   <script>
+    function formatDurationLabel(minutes) {
+      var mins = Number.parseInt(minutes, 10) || 0;
+      if (mins <= 0) return '';
+      var hours = mins / 60;
+      var hoursStr = Number.isInteger(hours) ? String(hours) : hours.toFixed(1).replace('.', ',');
+      var mod10 = hours % 10;
+      var mod100 = hours % 100;
+      var unit = 'год';
+      if (Number.isInteger(hours)) {
+        if (mod10 === 1 && mod100 !== 11) unit = 'година';
+        else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) unit = 'години';
+        else unit = 'годин';
+      }
+      return hoursStr + ' ' + unit;
+    }
+
+    function readSessionStorageItem(key) {
+      try {
+        return sessionStorage.getItem(key);
+      } catch (err) {
+        console.warn('Session storage read failed:', err);
+        return null;
+      }
+    }
+
+    function writeSessionStorageItem(key, value) {
+      try {
+        sessionStorage.setItem(key, value);
+      } catch (err) {
+        console.warn('Session storage write failed:', err);
+      }
+    }
+
+    function removeSessionStorageItem(key) {
+      try {
+        sessionStorage.removeItem(key);
+      } catch (err) {
+        console.warn('Session storage remove failed:', err);
+      }
+    }
+
+    function hasPlayersCountChanged(prevGame, nextGame) {
+      if (!prevGame || !nextGame) return false;
+      return (
+        prevGame.current_players !== nextGame.current_players ||
+        prevGame.max_players !== nextGame.max_players
+      );
+    }
+
     document.addEventListener('DOMContentLoaded', async function () {
       App.renderNav();
 
@@ -202,28 +251,12 @@
         statusContainer.style.display = 'block';
       }
 
-      function formatDurationLabel(minutes) {
-        var mins = Number.parseInt(minutes, 10) || 0;
-        if (mins <= 0) return '';
-        var hours = mins / 60;
-        var hoursStr = Number.isInteger(hours) ? String(hours) : hours.toFixed(1).replace('.', ',');
-        var mod10 = hours % 10;
-        var mod100 = hours % 100;
-        var unit = 'год';
-        if (Number.isInteger(hours)) {
-          if (mod10 === 1 && mod100 !== 11) unit = 'година';
-          else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) unit = 'години';
-          else unit = 'годин';
-        }
-        return hoursStr + ' ' + unit;
-      }
-
       async function loadRooms() {
         try {
           var data = await App.api('GET', '/rooms?limit=100');
-          if (data && data.items) {
-            for (var i = 0; i < data.items.length; i++) {
-              roomsMap[data.items[i].id] = data.items[i].name;
+          if (data && Array.isArray(data.items)) {
+            for (var room of data.items) {
+              roomsMap[room.id] = room.name;
             }
           }
         } catch (e) {
@@ -236,7 +269,8 @@
         if (currentMe) return currentMe;
         try {
           currentMe = await App.getMe();
-        } catch (e) {
+        } catch (err) {
+          console.warn('Unable to resolve current user profile:', err);
           currentMe = null;
         }
         return currentMe;
@@ -257,7 +291,9 @@
               gameMaster.textContent = 'Майстер: ' + masterUser.name;
               gameMaster.style.display = 'block';
             }
-          } catch (e) {}
+          } catch (err) {
+            console.warn('Unable to load master user details:', err);
+          }
         }
       }
 
@@ -274,6 +310,7 @@
         userAction.style.display = 'block';
 
         if (isEnrolled) {
+          showStatus(null);
           enrollBox.style.display = 'none';
           enrolledBox.style.display = 'block';
           enrolledAlert.style.display = 'block';
@@ -318,20 +355,21 @@
           if (me.role === 'owner') return true;
           if (currentGame && me.id === currentGame.master_id) return true;
           return false;
-        } catch (e) {
+        } catch (err) {
+          console.warn('Unable to verify game management permissions:', err);
           return false;
         }
       }
 
       function isEnrolledFromHistory(me) {
         if (!me || !Array.isArray(me.game_history)) return false;
-        for (var i = 0; i < me.game_history.length; i++) {
-          if (me.game_history[i].game_id === gameId) return true;
+        for (var entry of me.game_history) {
+          if (entry.game_id === gameId) return true;
         }
         return false;
       }
 
-      async function updateGameView(game) {
+      function applyGameMetadata(game) {
         currentGame = game;
         gameTitle.textContent = game.title;
         gameSystem.textContent = game.system;
@@ -342,37 +380,37 @@
         gameDate.textContent = App.formatShortDate(game.starts_at, true);
         var slotStr = App.formatSlot(game.starts_at, game.duration_minutes);
         var durationStr = formatDurationLabel(game.duration_minutes);
-        gameTime.textContent = slotStr + (durationStr ? ' · ' + durationStr : '');
+        var durationSuffix = durationStr ? ' · ' + durationStr : '';
+        gameTime.textContent = slotStr + durationSuffix;
 
         renderGameCounter();
+      }
 
-        var isEnrolled = false;
-        try {
-          isEnrolled = sessionStorage.getItem('enrolled_game_' + gameId) === 'true';
-        } catch (e) {}
-
+      async function resolveEnrollmentState() {
+        var isEnrolled = readSessionStorageItem('enrolled_game_' + gameId) === 'true';
         var me = await resolveCurrentMe();
         if (!isEnrolled && isEnrolledFromHistory(me)) {
           isEnrolled = true;
-          try {
-            sessionStorage.setItem('enrolled_game_' + gameId, 'true');
-          } catch (e) {}
+          writeSessionStorageItem('enrolled_game_' + gameId, 'true');
         }
+        return isEnrolled;
+      }
 
+      function syncEditButtonVisibility() {
+        if (!editGameBtn) return;
+        editGameBtn.href = 'create-game.html?id=' + encodeURIComponent(gameId);
+        editGameBtn.style.display = 'none';
+        canManageCurrentGame().then(function (canManage) {
+          editGameBtn.style.display = canManage ? 'inline-flex' : 'none';
+        });
+      }
+
+      async function updateGameView(game) {
+        applyGameMetadata(game);
+        var isEnrolled = await resolveEnrollmentState();
         updateActionState(isEnrolled);
         loadMasterNameIfAllowed(game);
-
-        if (editGameBtn) {
-          editGameBtn.href = 'create-game.html?id=' + encodeURIComponent(gameId);
-          editGameBtn.style.display = 'none';
-          canManageCurrentGame().then(function (canManage) {
-            if (canManage) {
-              editGameBtn.style.display = 'inline-flex';
-            } else {
-              editGameBtn.style.display = 'none';
-            }
-          });
-        }
+        syncEditButtonVisibility();
 
         gameHero.style.display = 'flex';
         gameDetails.style.display = 'grid';
@@ -382,26 +420,24 @@
         try {
           var game = await App.api('GET', '/games/' + encodeURIComponent(gameId));
           if (game && currentGame) {
-            var changed = (currentGame.current_players !== game.current_players) ||
-                          (currentGame.max_players !== game.max_players);
+            var changed = hasPlayersCountChanged(currentGame, game);
             currentGame.current_players = game.current_players;
             currentGame.max_players = game.max_players;
             if (changed) {
               renderGameCounter();
-              var isEnrolled = false;
-              try {
-                isEnrolled = sessionStorage.getItem('enrolled_game_' + gameId) === 'true';
-              } catch (e) {}
+              var isEnrolled = readSessionStorageItem('enrolled_game_' + gameId) === 'true';
               updateActionState(isEnrolled);
             }
           }
-        } catch (e) {}
+        } catch (err) {
+          console.warn('Quiet game details sync failed:', err);
+        }
       }
 
       async function fetchGameDetails() {
         try {
           var game = await App.api('GET', '/games/' + encodeURIComponent(gameId));
-          updateGameView(game);
+          await updateGameView(game);
         } catch (err) {
           if (err.status === 404) {
             notFoundMessage.textContent = err.message || 'Гру не знайдено';
@@ -424,20 +460,50 @@
           renderManageSection(data);
           manageSection.hidden = false;
         } catch (err) {
+          console.warn('Unable to load game players for management:', err);
           manageSection.hidden = true;
         }
+      }
+
+      function buildPlayerRow(player) {
+        var tr = App.el('tr', {});
+        var tdName = App.el('td', {}, player.name);
+        var tdDate = App.el('td', {}, App.formatDateTime(player.enrolled_at));
+        var tdAction = App.el('td', {});
+
+        var deleteBtn = App.el('button', {
+          type: 'button',
+          className: 'btn btn-danger btn-sm',
+          dataset: {
+            userId: player.user_id,
+            userName: player.name
+          },
+          onclick: function () {
+            handleRemovePlayer(this.dataset.userId, this.dataset.userName);
+          }
+        }, 'Видалити гравця');
+
+        tdAction.appendChild(deleteBtn);
+        tr.appendChild(tdName);
+        tr.appendChild(tdDate);
+        tr.appendChild(tdAction);
+        return tr;
+      }
+
+      function resolveMaxPlayers(data) {
+        if (data.max_players !== undefined) {
+          return data.max_players;
+        }
+        return currentGame ? currentGame.max_players : 0;
       }
 
       function renderManageSection(data) {
         var players = (data && data.players) || [];
         var current = data.current_players !== undefined ? data.current_players : players.length;
-        var max = data.max_players !== undefined ? data.max_players : (currentGame ? currentGame.max_players : 0);
+        var max = resolveMaxPlayers(data);
 
         managePlayersCount.textContent = 'Записано: ' + current + ' з ' + max;
-
-        while (managePlayersTbody.firstChild) {
-          managePlayersTbody.removeChild(managePlayersTbody.firstChild);
-        }
+        managePlayersTbody.replaceChildren();
 
         if (players.length === 0) {
           manageEmpty.style.display = 'block';
@@ -446,30 +512,8 @@
           manageEmpty.style.display = 'none';
           manageTableContainer.style.display = 'block';
 
-          for (var i = 0; i < players.length; i++) {
-            var player = players[i];
-            var tr = App.el('tr', {});
-            var tdName = App.el('td', {}, player.name);
-            var tdDate = App.el('td', {}, App.formatDateTime(player.enrolled_at));
-            var tdAction = App.el('td', {});
-
-            var deleteBtn = App.el('button', {
-              type: 'button',
-              className: 'btn btn-danger btn-sm',
-              'data-user-id': player.user_id,
-              'data-user-name': player.name,
-              onclick: function () {
-                var targetId = this.getAttribute('data-user-id');
-                var targetName = this.getAttribute('data-user-name');
-                handleRemovePlayer(targetId, targetName);
-              }
-            }, 'Видалити гравця');
-
-            tdAction.appendChild(deleteBtn);
-            tr.appendChild(tdName);
-            tr.appendChild(tdDate);
-            tr.appendChild(tdAction);
-            managePlayersTbody.appendChild(tr);
+          for (var player of players) {
+            managePlayersTbody.appendChild(buildPlayerRow(player));
           }
         }
       }
@@ -527,14 +571,11 @@
 
         try {
           var res = await App.api('POST', '/games/' + encodeURIComponent(gameId) + '/players');
-          try {
-            sessionStorage.setItem('enrolled_game_' + gameId, 'true');
-            if (res && res.user_id) {
-              sessionStorage.setItem('enrolled_user_' + gameId, res.user_id);
-            }
-          } catch (e) {}
+          writeSessionStorageItem('enrolled_game_' + gameId, 'true');
+          if (res && res.user_id) {
+            writeSessionStorageItem('enrolled_user_' + gameId, res.user_id);
+          }
 
-          showStatus('Ви записані на гру');
           if (currentGame) {
             currentGame.current_players = Math.min((currentGame.current_players || 0) + 1, currentGame.max_players);
             renderGameCounter();
@@ -546,10 +587,7 @@
           enrollBtn.disabled = false;
 
           if (err.status === 409 && err.code === 'ALREADY_ENROLLED') {
-            try {
-              sessionStorage.setItem('enrolled_game_' + gameId, 'true');
-            } catch (e) {}
-            showStatus('Ви вже записані на цю гру');
+            writeSessionStorageItem('enrolled_game_' + gameId, 'true');
             updateActionState(true);
             loadManageSection();
           } else if (err.status === 409 && err.code === 'GAME_FULL') {
@@ -576,12 +614,12 @@
           if (me && me.id) {
             userId = me.id;
           }
-        } catch (e) {}
+        } catch (err) {
+          console.warn('Unable to resolve user id before unenroll:', err);
+        }
 
         if (!userId) {
-          try {
-            userId = sessionStorage.getItem('enrolled_user_' + gameId);
-          } catch (e) {}
+          userId = readSessionStorageItem('enrolled_user_' + gameId);
         }
 
         if (!userId) {
@@ -599,10 +637,8 @@
             'DELETE',
             '/games/' + encodeURIComponent(gameId) + '/players/' + encodeURIComponent(userId)
           );
-          try {
-            sessionStorage.removeItem('enrolled_game_' + gameId);
-            sessionStorage.removeItem('enrolled_user_' + gameId);
-          } catch (e) {}
+          removeSessionStorageItem('enrolled_game_' + gameId);
+          removeSessionStorageItem('enrolled_user_' + gameId);
 
           showStatus('Запис скасовано');
           if (currentGame) {
@@ -614,6 +650,7 @@
           syncGameDetailsQuietly();
         } catch (err) {
           unenrollBtn.disabled = false;
+          enrolledAlert.style.display = 'none';
           App.showError(err, errorContainer);
         }
       });

@@ -1,79 +1,95 @@
 @startuml
 skinparam roundcorner 5
 skinparam shadowing false
+hide circle
 
-entity "User" as user {
-  * id : INT <<PK>>
+entity "users" as users {
+  * id : VARCHAR(36) <<PK>>
   --
-  * email : VARCHAR <<Чутливі дані>>
-  * password_hash : VARCHAR <<Чутливі дані>>
-  * role : ENUM (Player, Master, Admin)
-  contacts : VARCHAR <<Чутливі дані>>
-  avatar_url : VARCHAR
-  avatar : BLOB <<Чутливі дані>>
-  avatar_mime : VARCHAR(32)
-  is_blocked : BOOLEAN
-  failed_login_attempts : INT
+  * email : VARCHAR(255) <<unique, чутливі дані>>
+  * password_hash : VARCHAR(255) <<чутливі дані>>
+  * name : VARCHAR(255)
+  * role : VARCHAR(32)
+    contacts : VARCHAR(500) <<чутливі дані>>
+    avatar_url : VARCHAR(2048)
+    avatar : BLOB <<nullable, чутливі дані>>
+    avatar_mime : VARCHAR(32) <<nullable>>
+    is_blocked : BOOLEAN
+    failed_login_attempts : INT
+    locked_until : DATETIME(6)
 }
 
-entity "Session" as session {
-  * id : VARCHAR <<PK>>
+entity "tokens" as tokens {
+  * id : VARCHAR(64) <<PK>>
   --
-  * user_id : INT <<FK>>
-  * expires_at : DATETIME
+  * user_id : VARCHAR(36) <<FK>>
+    expires_at : DATETIME(6)
 }
 
-entity "Room" as room {
-  * id : INT <<PK>>
+entity "rooms" as rooms {
+  * id : VARCHAR(36) <<PK>>
   --
-  * name : VARCHAR
-  capacity : INT
-  is_blocked : BOOLEAN
+  * name : VARCHAR(255)
+  * capacity : INT
+    is_blocked : BOOLEAN
 }
 
-entity "Booking" as booking {
+entity "room_blocks" as room_blocks {
   * id : INT <<PK>>
   --
-  * room_id : INT <<FK>>
-  * start_time : DATETIME
-  * end_time : DATETIME
-  status : VARCHAR
+  * room_id : VARCHAR(36) <<FK>>
+  * starts_at : DATETIME(6)
+  * ends_at : DATETIME(6)
 }
 
-entity "Game" as game {
-  * id : INT <<PK>>
+entity "games" as games {
+  * id : VARCHAR(36) <<PK>>
   --
-  * master_id : INT <<FK>>
-  * room_id : INT <<FK>>
-  * title : VARCHAR
-  * start_time : DATETIME
+  * master_id : VARCHAR(36) <<FK>>
+  * room_id : VARCHAR(36) <<FK>>
+  * title : VARCHAR(255)
+  * system : VARCHAR(255)
+  * starts_at : DATETIME(6)
   * duration_minutes : INT
-  max_players : INT
+  * max_players : INT
 }
 
-entity "GameEnrollment" as enrollment {
+entity "enrollments" as enrollments {
   * id : INT <<PK>>
   --
-  * game_id : INT <<FK>>
-  * player_id : INT <<FK>>
-  enrolled_at : DATETIME
+  * game_id : VARCHAR(36) <<FK>>
+  * player_id : VARCHAR(36) <<FK>>
+  * enrolled_at : DATETIME(6)
 }
 
-entity "Notification" as notification {
+entity "notifications" as notifications {
   * id : INT <<PK>>
   --
-  * user_id : INT <<FK>>
+  * user_id : VARCHAR(36) <<FK>>
+    game_id : VARCHAR(36)
   * message : TEXT
-  is_read : BOOLEAN
-  created_at : DATETIME
+    is_read : BOOLEAN
+  * created_at : DATETIME(6)
 }
 
-user ||--o{ game : "Створює (як Майстер)"
-room ||--o{ game : "Хостить"
-user ||--o{ enrollment : "Бере участь"
-game ||--o{ enrollment : "Має гравців"
-user ||--o{ session : "Має сесії"
-room ||--o{ booking : "Має бронювання"
-user ||--o{ notification : "Отримує"
+entity "login_failures" as login_failures {
+  * id : INT <<PK>>
+  --
+  * email : VARCHAR(255)
+  * failed_at : DATETIME(6)
+}
+
+users ||--o{ tokens : "Має токени"
+users ||--o{ games : "Веде (як Майстер)"
+rooms ||--o{ games : "Хостить"
+rooms ||--o{ room_blocks : "Має блокування"
+users ||--o{ enrollments : "Записується (гравець)"
+games ||--o{ enrollments : "Має гравців"
+users ||--o{ notifications : "Отримує"
+notifications }o..o| games : "game_id без FK (переживає видалення гри)"
+
+note bottom of login_failures
+  Без зв'язків: невдалі входи за невідомою поштою теж рахуються (R-09)
+end note
 
 @enduml

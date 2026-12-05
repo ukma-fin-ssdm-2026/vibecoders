@@ -627,18 +627,19 @@ button:disabled {
 
 /* Демо-акаунти */
 .demo-accounts {
-  margin-top: 1.5rem;
+  margin-top: var(--space-4);
   padding: 0.75rem 1rem;
   background-color: #f9fafb;
   border: 1px dashed var(--color-border);
   border-radius: var(--border-radius);
-  font-size: 0.9rem;
+  font-size: 14px;
+  color: var(--color-text-muted);
 }
 
 .demo-accounts summary {
   cursor: pointer;
-  font-weight: 600;
-  color: var(--color-text);
+  font-weight: 500;
+  color: var(--color-accent);
   padding: 0.25rem 0;
 }
 
@@ -648,17 +649,17 @@ button:disabled {
 }
 
 .demo-list {
-  margin-top: 0.75rem;
+  margin-top: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 10px;
 }
 
 .demo-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 12px;
   padding: 0.4rem 0.5rem;
   background-color: #ffffff;
   border: 1px solid var(--color-border);
@@ -666,7 +667,7 @@ button:disabled {
 }
 
 .demo-info {
-  font-size: 0.85rem;
+  font-size: 13px;
   overflow-wrap: break-word;
 }
 
@@ -799,7 +800,7 @@ button:disabled {
   line-height: 29px;
   font-weight: 700;
   color: var(--color-text);
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .game-meta-block {
@@ -1207,7 +1208,7 @@ input[type="datetime-local"].error {
 
 .calendar-room-header h2 {
   margin-top: 0;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .calendar-timeline {
@@ -1348,6 +1349,18 @@ input[type="datetime-local"].error {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.room-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.room-edit-form .form-group {
+  margin-bottom: 0;
 }
 
 .users-table th,
@@ -1578,6 +1591,8 @@ input[type="datetime-local"].error {
 
 /* Weekday strip */
 .calendar-weekstrip {
+  border: 0;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 8px;
@@ -1951,37 +1966,6 @@ input[type="datetime-local"].error {
 .auth-centered {
   max-width: 440px;
   margin: 0 auto;
-}
-
-/* Demo accounts styling */
-.demo-accounts {
-  margin-top: var(--space-4);
-  font-size: 14px;
-  color: var(--color-text-muted);
-}
-
-.demo-accounts summary {
-  cursor: pointer;
-  color: var(--color-accent);
-  font-weight: 500;
-}
-
-.demo-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: var(--space-3);
-}
-
-.demo-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.demo-info {
-  font-size: 13px;
 }
 
 .page-hero-actions {

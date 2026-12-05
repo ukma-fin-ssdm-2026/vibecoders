@@ -88,6 +88,16 @@ def test_web_admin_html_served(client):
 
 
 @pytest.mark.technical
+def test_web_admin_html_has_room_edit_form(client):
+    # U9 / MAINT-001: форма назви й місткості викликає PATCH /rooms/{id}
+    text = client.get("/app/admin.html").text
+    assert "buildRoomForm" in text
+    assert "'PATCH', '/rooms/'" in text
+    assert "Місткість" in text
+    assert "Зберегти" in text
+
+
+@pytest.mark.technical
 def test_web_notifications_html_served(client):
     response = client.get("/app/notifications.html")
     assert response.status_code == 200
@@ -241,7 +251,8 @@ def test_web_app_describe_error_and_show_error(client):
     assert "Забагато невдалих спроб входу" in js
     assert "Сервіс тимчасово недоступний" in js
     assert "Сервер не відповів вчасно" in js
-    assert "Не вдалося" in js and "сервером" in js
+    assert "Не вдалося" in js
+    assert "сервером" in js
 
 
 @pytest.mark.technical
@@ -282,13 +293,28 @@ def test_web_game_player_list_role_access(client, player_headers):
 
 
 @pytest.mark.technical
+def test_web_game_enroll_shows_single_banner(client):
+    response = client.get("/app/game.html")
+    assert response.status_code == 200
+    html = response.text
+    assert 'id="enrolled-alert"' in html
+    assert 'id="status-message"' in html
+    assert "showStatus('Ви записані на гру')" not in html
+    assert "showStatus('Ви вже записані на цю гру')" not in html
+    assert (
+        "if (isEnrolled) {\n          showStatus(null);" in html
+        or "if (isEnrolled) {\r\n          showStatus(null);" in html
+    )
+
+
+@pytest.mark.technical
 def test_web_calendar_room_filter_uses_room_id(client):
     response = client.get("/app/calendar.html")
     assert response.status_code == 200
     html = response.text
     assert 'id="calendar-room-filter"' in html
-    assert "allRooms[i].room_id" in html
-    assert "allRooms[i].id" not in html
+    assert "opt.value = room.room_id" in html
+    assert "opt.value = room.id" not in html
     assert "r.room_id === selectedRoomId" in html
     assert "filterCalendarRooms" in html
     assert "--calendar-cols" in html
