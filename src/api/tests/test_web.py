@@ -290,7 +290,10 @@ def test_web_game_enroll_shows_single_banner(client):
     assert 'id="status-message"' in html
     assert "showStatus('Ви записані на гру')" not in html
     assert "showStatus('Ви вже записані на цю гру')" not in html
-    assert "if (isEnrolled) {\n          showStatus(null);" in html or "if (isEnrolled) {\r\n          showStatus(null);" in html
+    assert (
+        "if (isEnrolled) {\n          showStatus(null);" in html
+        or "if (isEnrolled) {\r\n          showStatus(null);" in html
+    )
 
 
 @pytest.mark.technical
