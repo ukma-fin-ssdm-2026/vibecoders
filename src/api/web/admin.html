@@ -165,6 +165,57 @@
         }
       }
 
+      // MAINT-001 / U9: зміна назви й місткості кімнати через PATCH /rooms/{id}
+      function buildRoomForm(room) {
+        var nameId = 'room-name-' + room.room_id;
+        var capId = 'room-capacity-' + room.room_id;
+        var nameInput = App.el('input', {
+          type: 'text', id: nameId, maxlength: '100', required: 'required', value: room.name
+        });
+        var capInput = App.el('input', {
+          type: 'number', id: capId, min: '1', step: '1', required: 'required', value: String(room.capacity)
+        });
+        var saveBtn = App.el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, 'Зберегти');
+        return App.el('form', {
+          className: 'room-edit-form',
+          novalidate: 'novalidate',
+          'data-room-id': room.room_id,
+          onsubmit: async function (event) {
+            event.preventDefault();
+            var name = nameInput.value.trim();
+            var capacity = Number.parseInt(capInput.value, 10);
+            clearMessages();
+            if (!name) {
+              App.showError({ message: 'Назва кімнати не може бути порожньою' }, errorContainer);
+              return;
+            }
+            if (!Number.isInteger(capacity) || capacity < 1) {
+              App.showError({ message: 'Місткість має бути цілим числом не менше 1' }, errorContainer);
+              return;
+            }
+            saveBtn.disabled = true;
+            try {
+              await App.api('PATCH', '/rooms/' + encodeURIComponent(room.room_id), {
+                name: name, capacity: capacity
+              });
+              showStatus('Кімнату «' + name + '» збережено');
+              await loadRooms();
+            } catch (err) {
+              App.showError(err, errorContainer);
+              saveBtn.disabled = false;
+            }
+          }
+        }, [
+          App.el('div', { className: 'form-group' }, [
+            App.el('label', { 'for': nameId }, 'Назва'), nameInput
+          ]),
+          App.el('div', { className: 'form-group' }, [
+            App.el('label', { 'for': capId }, 'Місткість'), capInput
+          ]),
+          saveBtn
+        ]);
+      }
+
       function renderRooms(rooms) {
         clearNode(roomsList);
         roomsLoading.style.display = 'none';
@@ -191,7 +242,7 @@
             }, 'Розблокувати'));
           }
 
-          var li = App.el('li', { className: 'admin-room' }, [head]);
+          var li = App.el('li', { className: 'admin-room' }, [head, buildRoomForm(room)]);
 
           if (room.blocks.length > 0) {
             var blockList = App.el('ul', { className: 'admin-block-list' });
