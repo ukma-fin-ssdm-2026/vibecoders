@@ -111,6 +111,17 @@ def test_web_profile_html_served(client):
     assert '<html lang="uk">' in response.text
 
 
+@pytest.mark.requirement("FR-012")
+def test_web_profile_html_has_avatar_upload_controls(client):
+    html = client.get("/app/profile.html").text
+    assert 'type="file"' in html
+    assert 'accept="image/png,image/jpeg,image/webp"' in html
+    for element_id in ("avatar-file", "avatar-file-preview", "avatar-upload-btn", "avatar-delete-btn"):
+        assert f'id="{element_id}"' in html
+    assert "URL.createObjectURL" in html
+    assert "innerHTML" not in html
+
+
 @pytest.mark.requirement("FR-002")
 def test_web_create_game_html_edit_mode_markup(client):
     response = client.get("/app/create-game.html")

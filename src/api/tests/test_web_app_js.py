@@ -57,6 +57,7 @@ vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
 
     assert json.loads(completed.stdout) == {
@@ -310,6 +311,7 @@ console.log(JSON.stringify({
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
 
     assert json.loads(completed.stdout) == {
@@ -317,3 +319,125 @@ console.log(JSON.stringify({
         "single": ["room_2"],
         "missing": [],
     }
+
+
+@needs_node
+@pytest.mark.requirement("FR-012")
+def test_avatar_file_validation_rejects_wrong_type_and_large_files():
+    result = run_node(
+        """
+const { app } = load({});
+console.log(JSON.stringify({
+  ok: app.validateAvatarFile({ type: 'image/png', size: 1024 }),
+  webp: app.validateAvatarFile({ type: 'image/webp', size: 1024 * 1024 }),
+  svg: app.validateAvatarFile({ type: 'image/svg+xml', size: 10 }),
+  big: app.validateAvatarFile({ type: 'image/jpeg', size: 1024 * 1024 + 1 }),
+  none: app.validateAvatarFile(null)
+}));
+"""
+    )
+
+    assert result["ok"] is None
+    assert result["webp"] is None
+    assert result["svg"] == "Підтримуються лише PNG, JPEG і WebP"
+    assert result["big"] == "Розмір аватара не може перевищувати 1 МБ"
+    assert result["none"] == "Оберіть файл зображення"
+
+
+@needs_node
+@pytest.mark.requirement("FR-012")
+def test_upload_avatar_sends_form_data_without_json_content_type():
+    result = run_node(
+        """
+(async () => {
+  let seen = null;
+  const { app } = load({
+    FormData,
+    fetch: async (url, opts) => {
+      seen = { url, method: opts.method, headers: opts.headers, isForm: opts.body instanceof FormData };
+      return { ok: true, status: 204, statusText: 'No Content', headers: { get: () => null } };
+    }
+  });
+  app.saveSession('tok', 'player');
+  const file = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+  await app.uploadAvatar(file);
+  console.log(JSON.stringify(seen));
+})();
+"""
+    )
+
+    assert result["url"] == "/api/v1/users/me/avatar"
+    assert result["method"] == "POST"
+    assert result["isForm"] is True
+    assert "Content-Type" not in result["headers"]
+
+
+@needs_node
+@pytest.mark.requirement("FR-012")
+def test_fetch_avatar_blob_returns_blob_with_bearer_and_null_on_404():
+    result = run_node(
+        """
+(async () => {
+  const calls = [];
+  let status = 200;
+  const { app } = load({
+    fetch: async (url, opts) => {
+      calls.push({ url, auth: opts.headers['Authorization'] || null });
+      if (status === 404) {
+        return jsonResponse(404, { error: { code: 'AVATAR_NOT_FOUND', message: 'Аватар не знайдено' } });
+      }
+      return {
+        ok: true, status: 200, statusText: 'OK',
+        headers: { get: () => 'image/png' },
+        blob: async () => 'BLOB'
+      };
+    }
+  });
+  app.saveSession('tok', 'player');
+  const found = await app.fetchAvatarBlob('user_1');
+  status = 404;
+  const missing = await app.fetchAvatarBlob('user_1');
+  console.log(JSON.stringify({ found, missing, calls }));
+})();
+"""
+    )
+
+    assert result["found"] == "BLOB"
+    assert result["missing"] is None
+    assert result["calls"][0]["url"] == "/api/v1/users/user_1/avatar"
+    assert result["calls"][0]["auth"] == "Bearer tok"
+
+
+@needs_node
+@pytest.mark.requirement("FR-012")
+@pytest.mark.parametrize(
+    "status, code, message",
+    [
+        (413, "PAYLOAD_TOO_LARGE", "Розмір аватара не може перевищувати 1 МБ"),
+        (415, "UNSUPPORTED_MEDIA_TYPE", "Підтримуються лише PNG, JPEG і WebP"),
+        (403, "FORBIDDEN", "Доступ заборонено"),
+    ],
+)
+def test_show_error_for_avatar_413_415_403(status, code, message):
+    result = run_node(
+        """
+(async () => {
+  const status = Number(process.argv[2]);
+  const payload = { error: { code: process.argv[3], message: process.argv[4] } };
+  const { app } = load({ FormData, fetch: async () => jsonResponse(status, payload) });
+  const container = makeElement('div');
+  try {
+    await app.uploadAvatar(new Blob(['x'], { type: 'image/png' }));
+  } catch (err) {
+    app.showError(err, container);
+  }
+  console.log(JSON.stringify({ display: container.style.display, text: container.children[0].textContent }));
+})();
+""",
+        str(status),
+        code,
+        message,
+    )
+
+    assert result["display"] == "block"
+    assert result["text"] == message
