@@ -135,7 +135,7 @@
           <!-- Поточна гра (лише в режимі редагування) -->
           <div id="current-game-card" class="card sidebar-info-card" style="display: none;">
             <p class="text-helper" style="margin-bottom: var(--space-2);">Поточна гра</p>
-            <h3 id="current-game-title" style="margin-bottom: var(--space-3);"></h3>
+            <h3 id="current-game-title" style="margin-bottom: var(--space-3);">Назва гри</h3>
             <div id="current-game-meta" class="sidebar-meta-block"></div>
           </div>
 
@@ -233,7 +233,7 @@
       function updateEndTimeHint() {
         if (!endTimeHint) return;
         var startsAtVal = startsAtInput.value;
-        var durationHours = parseFloat(durationInput.value);
+        var durationHours = Number.parseFloat(durationInput.value);
         if (!startsAtVal || Number.isNaN(durationHours) || durationHours <= 0) {
           endTimeHint.textContent = '';
           return;
@@ -437,8 +437,8 @@
         var system = systemInput.value.trim();
         var roomId = roomSelect.value;
         var startsAtVal = startsAtInput.value;
-        var durationHours = parseFloat(durationInput.value);
-        var duration = Number.isNaN(durationHours) ? NaN : Math.round(durationHours * 60);
+        var durationHours = Number.parseFloat(durationInput.value);
+        var duration = Number.isNaN(durationHours) ? Number.NaN : Math.round(durationHours * 60);
         var maxPlayers = Number.parseInt(maxPlayersInput.value, 10);
 
         var hasError = false;
