@@ -274,6 +274,7 @@
         userAction.style.display = 'block';
 
         if (isEnrolled) {
+          showStatus(null);
           enrollBox.style.display = 'none';
           enrolledBox.style.display = 'block';
           enrolledAlert.style.display = 'block';
@@ -534,7 +535,6 @@
             }
           } catch (e) {}
 
-          showStatus('Ви записані на гру');
           if (currentGame) {
             currentGame.current_players = Math.min((currentGame.current_players || 0) + 1, currentGame.max_players);
             renderGameCounter();
@@ -549,7 +549,6 @@
             try {
               sessionStorage.setItem('enrolled_game_' + gameId, 'true');
             } catch (e) {}
-            showStatus('Ви вже записані на цю гру');
             updateActionState(true);
             loadManageSection();
           } else if (err.status === 409 && err.code === 'GAME_FULL') {
@@ -614,6 +613,7 @@
           syncGameDetailsQuietly();
         } catch (err) {
           unenrollBtn.disabled = false;
+          enrolledAlert.style.display = 'none';
           App.showError(err, errorContainer);
         }
       });
