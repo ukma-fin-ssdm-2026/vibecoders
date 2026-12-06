@@ -11,7 +11,7 @@ REQUIREMENT_ID = re.compile(r"^(US|FR|SEC|PERF|REL|USAB|MAINT)-\d{3}$")
 
 DEFERRED = {
     "REL-003": "доступність залежить від інфраструктури",
-    "USAB-001": "потрібні UI і тестова група",
+    "USAB-001": "ручний тест на людях, див. docs/testing/usability-test.md",
 }
 
 
