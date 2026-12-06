@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Виправлено повідомлення після запису на гру: після успішного запису показується одне підтвердження, а стан запису не лишає застарілого повідомлення (PR #267).
 - Підключено відображення помилок через `App.showError` для раніше проковтнутих catch-блоків на сторінках `games.html`, `index.html` та `game.html` (U2).
 - Обмежено аргументи GitHub CLI, нормалізовано дати перед API-викликом і дозволено лише фіксовані шляхи звітів, щоб недовірені значення не ставали аргументами команд чи шляхами запису.
+- Секція керування грою на game.html більше не показується гравцям (атрибут hidden перебивався стилями .manage-card).
 - Remove duplicate definitions and redundant initial engine in `db.py` (R-05).
 - Run route handlers in the thread pool instead of the event loop: `async def` without `await` replaced with `def` (R-08).
 - Store failed-login counters in the database (`login_failures` table) and record them atomically under `db_lock`, so the lockout survives restarts and parallel attempts (R-09).
