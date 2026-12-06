@@ -1732,6 +1732,14 @@ input[type="datetime-local"].error {
   transform: translateY(-50%);
 }
 
+.cal-hour-label-first {
+  transform: translateY(0);
+}
+
+.cal-hour-label-last {
+  transform: translateY(-100%);
+}
+
 .cal-table-room-col {
   flex: 1 1 0;
   min-width: 150px;

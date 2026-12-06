@@ -243,7 +243,13 @@
         var timeCol = App.el('div', { className: 'cal-table-time-col cal-table-time-cells' });
         timeCol.style.height = totalHeight + 'px';
         for (var h = bounds.startHour; h <= bounds.endHour; h++) {
-          var label = App.el('div', { className: 'cal-hour-label' }, pad(h) + ':00');
+          var cls = 'cal-hour-label';
+          if (h === bounds.startHour) {
+            cls += ' cal-hour-label-first';
+          } else if (h === bounds.endHour) {
+            cls += ' cal-hour-label-last';
+          }
+          var label = App.el('div', { className: cls }, pad(h) + ':00');
           label.style.top = ((h - bounds.startHour) * CELL_HEIGHT) + 'px';
           timeCol.appendChild(label);
         }
