@@ -1,8 +1,12 @@
 """Налаштування розгортання: CORS для Swagger UI на GitHub Pages і адреса сервера в специфікації."""
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 PAGES_ORIGIN = "https://ukma-fin-ssdm-2026.github.io"
+RENDER_CONFIG = Path(__file__).resolve().parents[3] / "render.yaml"
 
 
 @pytest.mark.technical
@@ -40,5 +44,11 @@ def test_actual_response_exposes_retry_after_and_location_to_browser(client):
 @pytest.mark.technical
 def test_openapi_first_server_is_public_not_localhost(client):
     servers = client.get("/openapi.json").json()["servers"]
-    assert servers[0]["url"].startswith("https://")
+    assert servers[0]["url"] == "https://vibecoders-api.onrender.com"
     assert any("localhost" in server["url"] for server in servers)
+
+
+@pytest.mark.technical
+def test_render_health_check_path_is_configured():
+    config = yaml.safe_load(RENDER_CONFIG.read_text(encoding="utf-8"))
+    assert config["services"][0]["healthCheckPath"] == "/api/v1/health"
