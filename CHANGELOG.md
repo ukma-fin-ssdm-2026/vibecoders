@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Додано примітки про походження коду веб-інтерфейсу (Antigravity/Gemini) та його верифікацію у файлах `src/api/web/`, тестах (`test_web.py`, `test_web_app_js.py`, `node_harness.py`), `README.md` і `docs/testing/usability-test.md`.
 - Оновлено веб-інтерфейс (`src/api/web/`) за макетами Figma: токени кольорів і типографіки Inter у `:root`, адаптивна шапка з бейджем ролі, сторінки списку ігор (фільтри, вкладки, сітка карток), деталей гри (картка «Про гру», лічильник місць, таблиця керування), створення/редагування гри (двоколонковий макет, тривалість у годинах, підказка часу завершення), календаря кімнат (тижнева стрічка, шкала 12:00–22:00 із авторозширенням, мобільні картки) та спільне оформлення решти сторінок.
 
 ### Added
@@ -74,4 +75,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Використання ШІ
 
-Запис у `[Unreleased] → Added` про розширені демо-дані та `scripts/reset_demo_data.py` сформовано за допомогою ШІ та звірено з `src/api/seed.py`, `scripts/reset_demo_data.py` і `src/api/tests/test_reset_demo_data.py` (повний прогін `pytest`: 539 passed, 1 skipped).
+Запис у `[Unreleased] → Added` про розширені демо-дані та `scripts/reset_demo_data.py` сформовано за допомогою ШІ та звірено з `src/api/seed.py`, `scripts/reset_demo_data.py` і `src/api/tests/test_reset_demo_data.py` (повний прогін `pytest`: 539 passed, 1 skipped). Увесь код веб-інтерфейсу (`src/api/web/`) написано ШІ-агентом Antigravity (Gemini); його верифіковано автоматичними тестами (`test_web.py`, `test_web_app_js.py`, `test_reliability_frontend.py`) і переглядом у pull request. Роботу сторінок у браузері команда перевіряла вручну.
