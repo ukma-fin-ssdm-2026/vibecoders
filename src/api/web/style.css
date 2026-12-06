@@ -1918,22 +1918,6 @@ input[type="datetime-local"].error {
   font-size: 14px;
 }
 
-/* Calendar legend */
-.calendar-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 32px;
-  font-size: 14px;
-  color: var(--color-text-muted);
-  margin-top: var(--space-4);
-  margin-bottom: var(--space-8);
-}
-
-.calendar-legend-slot {
-  color: var(--color-accent);
-  font-weight: 500;
-}
-
 /* Hide desktop grid on mobile, show mobile cards; hide mobile cards on desktop */
 @media (max-width: 768px) {
   .calendar-page-controls {
@@ -2004,9 +1988,5 @@ input[type="datetime-local"].error {
   .page-hero-actions .btn {
     width: 100%;
     text-align: center;
-  }
-
-  .calendar-legend {
-    display: none;
   }
 }
