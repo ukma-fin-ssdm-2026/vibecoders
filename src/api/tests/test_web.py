@@ -1,3 +1,9 @@
+"""Тести веб-інтерфейсу.
+
+Код цього файлу написано ШІ-агентом Antigravity (Gemini). Верифіковано автоматичними тестами
+(test_web.py, test_web_app_js.py, reliability/test_reliability_frontend.py) і переглядом у pull request.
+"""
+
 import pytest
 
 

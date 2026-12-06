@@ -9,10 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Додано примітки про походження коду веб-інтерфейсу (Antigravity/Gemini) та його верифікацію у файлах `src/api/web/`, тестах (`test_web.py`, `test_web_app_js.py`, `node_harness.py`), `README.md` і `docs/testing/usability-test.md`.
 - Оновлено веб-інтерфейс (`src/api/web/`) за макетами Figma: токени кольорів і типографіки Inter у `:root`, адаптивна шапка з бейджем ролі, сторінки списку ігор (фільтри, вкладки, сітка карток), деталей гри (картка «Про гру», лічильник місць, таблиця керування), створення/редагування гри (двоколонковий макет, тривалість у годинах, підказка часу завершення), календаря кімнат (тижнева стрічка, шкала 12:00–22:00 із авторозширенням, мобільні картки) та спільне оформлення решти сторінок.
 
 ### Added
 
+- Розширені демо-дані в `src/api/seed.py` (кімнати `room_4`–`room_5`, 12 користувачів із паролем `demo-pass-1`, 8 ігор, блокування `room_3` і 2 сповіщення для `player@club.test`) та скрипт скидання БД `scripts/reset_demo_data.py` (працює з поточним `DATABASE_URL`, очищає таблиці у порядку FK без `alembic_version`, вимагає `--yes` і друкує кількість рядків; тести в `test_reset_demo_data.py`).
 - Завантаження й видалення аватара в інтерфейсі (X5, FR-012): на `profile.html` вибір PNG/JPEG/WebP до 1 МБ, попередній перегляд через `URL.createObjectURL`, кнопки «Завантажити» і «Видалити»; `App.api` приймає `FormData` без `Content-Type: application/json` та `{blob: true}`, зображення отримується через `fetch` із Bearer; помилки 413, 415 і 403 показує `App.showError`. Тести: `test_web_app_js.py`, `test_web.py`.
 - Підтримка MySQL (X2): `DATABASE_URL=mysql+pymysql://...`, явні довжини `String` у моделях і baseline-міграції, драйвер PyMySQL, `charset=utf8mb4` і перевірка з'єднань у `db.py`, повтори на помилках MySQL 1213/1205 у `resilience.py`, іменований замок кімнати `GET_LOCK` (`store.room_booking_lock`), бінарне порівняння id і токенів на MySQL під час зміни розкладу, `docker-compose.yml` з `mysql:8.0`, `TEST_DATABASE_URL` для тестів на іншій СУБД, ADR-006 і опис job для CI (`docs/ci-cd/mysql-ci-job.md`). SQLite лишається значенням за замовчуванням.
 - Міграції схеми БД через Alembic (X1): `src/api/alembic.ini`, `src/api/migrations/`, початкова (baseline) ревізія `0001`. Сервер при старті виконує `alembic upgrade head` замість `create_all`; уже наявну базу без таблиці `alembic_version` позначає baseline-ревізією без втрати даних. Тести в `test_migrations.py` перевіряють порожню й стару базу та збіг міграцій з моделями.
@@ -70,3 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.1.1]: https://github.com/ukma-fin-ssdm-2026/vibecoders/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ukma-fin-ssdm-2026/vibecoders/tree/v0.1.0
+
+## Використання ШІ
+
+Запис у `[Unreleased] → Added` про розширені демо-дані та `scripts/reset_demo_data.py` сформовано за допомогою ШІ та звірено з `src/api/seed.py`, `scripts/reset_demo_data.py` і `src/api/tests/test_reset_demo_data.py` (повний прогін `pytest`: 539 passed, 1 skipped). Увесь код веб-інтерфейсу (`src/api/web/`) написано ШІ-агентом Antigravity (Gemini); його верифіковано автоматичними тестами (`test_web.py`, `test_web_app_js.py`, `test_reliability_frontend.py`) і переглядом у pull request. Роботу сторінок у браузері команда перевіряла вручну.
