@@ -56,7 +56,7 @@ app = FastAPI(
     redoc_url="/redoc",
     # Змінено сервери для коректної роботи Swagger на Render
     servers=[
-        {"url": "https://vibecoders.onrender.com", "description": "Продакшн сервер"},
+        {"url": "https://vibecoders-api.onrender.com", "description": "Продакшн сервер"},
         {"url": "http://localhost:3000", "description": "Локальний сервер"},
     ],
     openapi_tags=[
