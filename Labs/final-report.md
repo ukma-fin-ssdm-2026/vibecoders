@@ -48,11 +48,22 @@
 
   Ще 12 акаунтів із паролем `demo-pass-1` перелічено в README. 
 
+## 4. Відомі обмеження
+
+- **Публічні демо-дані.** Демо-токени (`master-token` тощо), демо-паролі й небезпечна сіль за замовчуванням (`PASSWORD_SALT`) є в коді. Для демонстраційного стенду ризик прийнято ([static-analysis.md](../docs/code-quality/static-analysis.md), розділ 4); у production без `PASSWORD_SALT` застосунок не стартує.
+- **Блокування акаунта можна спричинити навмисно.** Будь-хто, хто знає email, може надіслати 5 невдалих спроб входу й заблокувати власнику вхід на 15 хв ([review-log.md](../docs/validation/review-log.md)). Логування кожної невдалої спроби та `correlation_id` відкладено ([progress.md](../docs/code-quality/progress.md), розділ 4).
+- **Сховище і конкурентність.** На Render дані лежать у SQLite на тимчасовому диску й повертаються до демо-стану після перезапуску; MySQL на безкоштовному тарифі недоступний, хоча застосунок його підтримує через `DATABASE_URL` ([ADR-006](../docs/architecture/decisions/ADR-006.md)). Блокування `db_lock` (`RLock`) у SQLite захищає лише один процес ([ADR-004](../docs/architecture/decisions/ADR-004.md)); окремого тесту на паралельні `PATCH /games/{id}` немає.
+- **Перевірка інтерфейсу.** Веб-інтерфейс написано ШІ-агентом (Antigravity/Gemini). Автоматичні тести перевіряють розмітку й `app.js` у Node.js, поведінку в браузері команда перевіряла вручну; браузерних E2E-тестів немає.
+- **Розбіжність із вимогами.** A-001 каже, що в клубі рівно 3 кімнати, а розширені демо-дані містять 5; відкрите питання OQ-001 (запис на дві одночасні ігри) не закрите ([requirements.md](../docs/requirements/requirements.md)). Docker-образ локально не збирали, його збирає CI і Render.
+- **Що зробили б далі:** захистити вхід від навмисного блокування (обмеження за IP або CAPTCHA); перенести дані на зовнішню MySQL з `GET_LOCK` для кількох процесів; додати створення кімнат через API, браузерні E2E-тести та моніторинг доступності (REL-003); повторити тест зручності на 8–10 людях.
+
 ## 5. Хто що зробив
 
 Ролі описані в [TeamCharter.md](../TeamCharter.md). 
 
 - **Ірина Голдинська** (@iraholdynska): інтерфейс, один з PR: ([#250](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/250)). Сторінки сповіщень і профілю ([#188](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/188)), адміністрування користувачів ([#191](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/191)), метрики DORA ([#223](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/223), [#224](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/224)), coverage gate CI ([#109](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/109)).
+
+- **Софія Захарук** (@Sonafi3): БД. Перенесення сховища з пам'яті на SQLAlchemy ([#176](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/176)), міграції Alembic ([#262](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/262)), підтримка MySQL ([#263](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/263)), зміна кімнат без передеплою, MAINT-001 ([#261](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/261)), Docker і розгортання на Render ([#178](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/178)).
 
 
 *Звіт складено за допомогою Claude за матеріалами репозиторію. Проглянуто і звірено з реальними даними.*
