@@ -233,6 +233,8 @@ API і веб-інтерфейс розгортаються на Render з [Dock
 | 5 | Якість коду | [review-report.md](./docs/code-quality/review-report.md), [static-analysis.md](./docs/code-quality/static-analysis.md), [progress.md](./docs/code-quality/progress.md) | [Labs/Lab05](./Labs/Lab05/) |
 | 6 | Тестування й налагодження | [testing-strategy.md](./docs/testing/testing-strategy.md), [debugging-log.md](./docs/testing/debugging-log.md), [usability-test.md](./docs/testing/usability-test.md), [Веб-інтерфейс](#веб-інтерфейс) | [Labs/Lab06](./Labs/Lab06/) |
 | 7 | План тестування й взаємні огляди | [test-plan.md](./docs/validation/test-plan.md), [review-log.md](./docs/validation/review-log.md) | [Labs/Lab07](./Labs/Lab07/) |
+| 10 | Матеріали Lab 10 | [video_Holdynska.txt](./Labs/Lab10/video_Holdynska.txt), [video_Spys.txt](./Labs/Lab10/video_Spys.txt) | — |
+| — | Архітектурне рішення | [ADR-005.md](./docs/architecture/decisions/ADR-005.md) | — |
 | Рефакторинг | Аналіз SonarCloud | [sonarcloud-report.md](./docs/refactoring/sonarcloud-report.md) | — |
 
 Усі відео лежать у теці [Labs/](./Labs/) за шаблоном `Labs/LabNN/video_<Прізвище>.txt`.
@@ -280,6 +282,6 @@ API і веб-інтерфейс розгортаються на Render з [Dock
 
 Для U7 перелік із 10 сторінок, рядки про редагування гри (FR-002), аватар (FR-012) і форму кімнати (MAINT-001) оновлено за допомогою Claude та звірено з файлами `src/api/web/` (`create-game.html`, `game.html`, `profile.html`, `admin.html`, `app.js`) і з `docs/testing/usability-test.md`. Роботу сторінок у браузері команда перевіряла вручну.
 
-Для X7 перелік додаткових демо-акаунтів (`demo-pass-1`) та інструкцію зі скидання демо-даних (`scripts/reset_demo_data.py --yes`) додано за допомогою ШІ та звірено з `src/api/seed.py` і `scripts/reset_demo_data.py`; повний прогін `pytest` показав 539 passed, 1 skipped, 97% (96.66%) покриття.
+Для X7 перелік додаткових демо-акаунтів (`demo-pass-1`) та інструкцію зі скидання демо-даних (`scripts/reset_demo_data.py --yes`) додано за допомогою ШІ та звірено з `src/api/seed.py` і `scripts/reset_demo_data.py`. Повний прогін S5-fix від 08.12.2026 показав 539 passed, 1 skipped, 0 xfailed, 97% (96.77%) покриття, 1766 інструкцій, 57 не покрито.
 
 Увесь код веб-інтерфейсу (`src/api/web/`) написано ШІ-агентом Antigravity (Gemini); його верифіковано автоматичними тестами (`test_web.py`, `test_web_app_js.py`, `test_reliability_frontend.py`) і переглядом у pull request. Роботу сторінок у браузері команда перевіряла вручну.
