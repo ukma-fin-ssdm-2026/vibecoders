@@ -47,6 +47,17 @@
   | Власник клубу | `owner@club.test` | `owner-pass-1` |
 
   Ще 12 акаунтів із паролем `demo-pass-1` перелічено в README. 
+- **Версія релізу:** 1.0.0 ([тег v1.0.0](https://github.com/ukma-fin-ssdm-2026/vibecoders/tree/v1.0.0)).
+
+## 3. Докази якості
+
+- **Реліз:** v1.0.0 за SemVer; [CHANGELOG.md — розділ 1.0.0](../CHANGELOG.md#100---2026-12-08), [тег v1.0.0](https://github.com/ukma-fin-ssdm-2026/vibecoders/tree/v1.0.0).
+- **CI:** останній успішний прогін на `main` — [CI Pipeline](https://github.com/ukma-fin-ssdm-2026/vibecoders/actions/runs/48061599161).
+- **Тести й покриття:** 544 passed, 1 skipped; покриття — 97%. Reliability-набір: 107 тестових випадків у 12 файлах ([звіт надійності](../docs/reliability/reliability-report.md)).
+- **SonarQube Cloud:** Code Smells 16 → 10, технічний борг 35 → 20 хв; Reliability C (17) → A (10), Security C (9) → C (4) ([звіт SonarCloud](../docs/refactoring/sonarcloud-report.md)).
+- **Статичний аналіз і безпека:** [статичний аналіз](../docs/code-quality/static-analysis.md), [модель загроз](../docs/architecture/threat-model.md).
+- **Тестування:** [план тестування](../docs/validation/test-plan.md), [журнал оглядів](../docs/validation/review-log.md), [тест зручності](../docs/testing/usability-test.md).
+- **CI/CD і DORA:** [підсумок DORA](../docs/ci-cd/dora-summary.md), [автоматичні метрики DORA](../docs/ci-cd/dora-auto.md), [артефакт релізу](../docs/ci-cd/bonus-release-artifact.md).
 
 ## 4. Відомі обмеження
 
@@ -65,5 +76,6 @@
 
 - **Софія Захарук** (@Sonafi3): БД. Перенесення сховища з пам'яті на SQLAlchemy ([#176](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/176)), міграції Alembic ([#262](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/262)), підтримка MySQL ([#263](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/263)), зміна кімнат без передеплою, MAINT-001 ([#261](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/261)), Docker і розгортання на Render ([#178](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/178)).
 
+- **Катерина Спис** (@katespys2006): бекенд, тестування, релізи, надійність. Контракт редагування гри ([#244](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/244)), виправлення D-1 ([#246](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/246)), листи SMTP ([#258](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/258)), API аватара ([#266](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/266)), документація бекенду й діаграми ([#252](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/252), [#253](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/253), [#255](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/255)), узгодження чисел і статусів ([#256](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/256), [#272](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/272), [#278](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/278)), Render ([#274](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/274)), реліз 1.0.0 ([#281](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/281)), есе ([#280](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/280)).
 
-*Звіт складено за допомогою Claude за матеріалами репозиторію. Проглянуто і звірено з реальними даними.*
+*Звіт складено за допомогою Claude та GitHub Copilot за матеріалами репозиторію. Проглянуто і звірено з реальними даними.*
