@@ -8,14 +8,13 @@
 
 ## Наша команда
 
-Проєкт виконується командою з 4 осіб. Ролі взято з розділу 2 [Командного статуту](./TeamCharter.md#2-ролі-та-відповідальності).
+Проєкт виконує команда з трьох осіб. Ролі взято з розділу 2 [Командного статуту](./TeamCharter.md#2-ролі-та-відповідальності); документацію ведемо спільно. Ігор Хамаза (@reonor) брав участь лише на старті проєкту, див. примітку в розділі 1 статуту.
 
-| Учасник | GitHub | Ролі за статутом |
-|---|---|---|
-| Катерина Спис | @katespys2006 | Керівник вимог; Керівник архітектури; Супроводжувач репозиторію; Backend Lead; Рецензент коду; Стратег тестування |
-| Захарук Софія | @Sonafi3 | Керівник якості (Quality Lead); Супроводжувач CI; Керівник моделі даних і загроз; Аналітик безпеки; Керівник інтеграції |
-| Голдинська Ірина | @iraholdynska | Керівник трекера завдань; Керівник простежуваності; Керівник інтеграції (Integration Lead) |
-| Хамаза Ігор | @reonor | Керівник документації |
+| Учасник | GitHub | Напрям | Ролі |
+|---|---|---|---|
+| Катерина Спис | @katespys2006 | Backend | Backend Lead; Керівник вимог; Керівник архітектури; Супроводжувач репозиторію; Рецензент коду; Стратег тестування |
+| Софія Захарук | @Sonafi3 | БД | Керівник моделі даних і загроз; Керівник якості (Quality Lead); Супроводжувач CI; Аналітик безпеки |
+| Ірина Голдинська | @iraholdynska | Інтерфейс | Керівник веб-інтерфейсу; Керівник трекера завдань; Керівник простежуваності; Керівник інтеграції (Integration Lead) |
 
 ## Поточний стан реалізації
 
@@ -219,7 +218,7 @@ API і веб-інтерфейс розгортаються на Render з [Dock
 - [Модель даних (data-model.md)](./docs/architecture/data-model.md)
 - [Модель загроз STRIDE (threat-model.md)](./docs/architecture/threat-model.md)
 - [UML-діаграми](./docs/architecture/uml/): [компонентів](./docs/architecture/uml/component-diagram.puml), [розгортання](./docs/architecture/uml/deployment-diagram.puml), [послідовності](./docs/architecture/uml/sequence-diagram.puml), [моделі даних](./docs/architecture/uml/data-model.puml) ([PNG](./docs/architecture/uml/data-model.png))
-- Архітектурні рішення: [ADR-001](./docs/architecture/decisions/ADR-001.md), [ADR-002](./docs/architecture/decisions/ADR-002.md), [ADR-003](./docs/architecture/decisions/ADR-003.md), [ADR-004](./docs/architecture/decisions/ADR-004.md), [ADR-006](./docs/architecture/decisions/ADR-006.md)
+- Архітектурні рішення: [ADR-001](./docs/architecture/decisions/ADR-001.md), [ADR-002](./docs/architecture/decisions/ADR-002.md), [ADR-003](./docs/architecture/decisions/ADR-003.md), [ADR-004](./docs/architecture/decisions/ADR-004.md), [ADR-005](./docs/architecture/decisions/ADR-005.md), [ADR-006](./docs/architecture/decisions/ADR-006.md)
 - Уся тека: [docs/architecture/](./docs/architecture/)
 
 ## Документація за лабораторними
@@ -233,9 +232,11 @@ API і веб-інтерфейс розгортаються на Render з [Dock
 | 5 | Якість коду | [review-report.md](./docs/code-quality/review-report.md), [static-analysis.md](./docs/code-quality/static-analysis.md), [progress.md](./docs/code-quality/progress.md) | [Labs/Lab05](./Labs/Lab05/) |
 | 6 | Тестування й налагодження | [testing-strategy.md](./docs/testing/testing-strategy.md), [debugging-log.md](./docs/testing/debugging-log.md), [usability-test.md](./docs/testing/usability-test.md), [Веб-інтерфейс](#веб-інтерфейс) | [Labs/Lab06](./Labs/Lab06/) |
 | 7 | План тестування й взаємні огляди | [test-plan.md](./docs/validation/test-plan.md), [review-log.md](./docs/validation/review-log.md) | [Labs/Lab07](./Labs/Lab07/) |
-| 10 | Матеріали Lab 10 | [video_Holdynska.txt](./Labs/Lab10/video_Holdynska.txt), [video_Spys.txt](./Labs/Lab10/video_Spys.txt) | — |
-| — | Архітектурне рішення | [ADR-005.md](./docs/architecture/decisions/ADR-005.md) | — |
-| Рефакторинг | Аналіз SonarCloud | [sonarcloud-report.md](./docs/refactoring/sonarcloud-report.md) | — |
+| 8 | Рефакторинг і аналіз SonarCloud | [sonarcloud-report.md](./docs/refactoring/sonarcloud-report.md), [CHANGELOG.md](./CHANGELOG.md) | [Labs/Lab08](./Labs/Lab08/) |
+| 9 | Надійність | [reliability-report.md](./docs/reliability/reliability-report.md), [scavenger-hunt.md](./docs/reliability/scavenger-hunt.md) | [Labs/Lab09](./Labs/Lab09/) |
+| 10 | CI/CD і метрики DORA | [dora-summary.md](./docs/ci-cd/dora-summary.md), [dora-auto.md](./docs/ci-cd/dora-auto.md), [metrics-raw.md](./docs/ci-cd/metrics-raw.md), [bonus-improvement.md](./docs/ci-cd/bonus-improvement.md), [bonus-release-artifact.md](./docs/ci-cd/bonus-release-artifact.md), [mysql-ci-job.md](./docs/ci-cd/mysql-ci-job.md) | [Labs/Lab10](./Labs/Lab10/) |
+| 11 | Фінальний захист: есе-рефлексії | [reflection_Holdynska_Iryna.md](./Labs/reflection_Holdynska_Iryna.md), [reflection_Spys_Kateryna.md](./Labs/reflection_Spys_Kateryna.md), [reflection_Zakharuk_Sofiia.md](./Labs/reflection_Zakharuk_Sofiia.md) | виступ наживо на Занятті 11 |
+| — | Фактична архітектура (замінює ADR-001 і ADR-003) | [ADR-005.md](./docs/architecture/decisions/ADR-005.md), [ADR-006.md](./docs/architecture/decisions/ADR-006.md) | — |
 
 Усі відео лежать у теці [Labs/](./Labs/) за шаблоном `Labs/LabNN/video_<Прізвище>.txt`.
 
@@ -281,6 +282,8 @@ API і веб-інтерфейс розгортаються на Render з [Dock
 Розділ «Веб-інтерфейс» згенеровано за допомогою Claude і вручну звірено зі сторінками `src/api/web/`; посилання на демонстраційне відео наведено у цьому розділі. Для B6 рядок про кількість API-операцій і статус D-1 оновлено за допомогою ШІ, число звірено з OpenAPI та маршрутами, а статус D-1 — з кодом і тестом доступу до списку гравців. Для S4 статус D-1 і згадки про тести оновлено за допомогою ШІ та звірено з PR #246 і повним запуском pytest від 04.12.2026. Для X4 опис avatar API і кількість операцій звірено зі згенерованою OpenAPI-специфікацією, маршрутами, міграцією та тестами.
 
 Для U7 перелік із 10 сторінок, рядки про редагування гри (FR-002), аватар (FR-012) і форму кімнати (MAINT-001) оновлено за допомогою Claude та звірено з файлами `src/api/web/` (`create-game.html`, `game.html`, `profile.html`, `admin.html`, `app.js`) і з `docs/testing/usability-test.md`. Роботу сторінок у браузері команда перевіряла вручну.
+
+Для S2 таблицю «Наша команда» оновлено за допомогою Claude: троє учасників, ролі звірено з розділом 2 статуту. Для S7 таблицю «Документація за лабораторними» доповнено рядками Лаб 8, 9, 10 і 11 (есе-рефлексії) та ADR-005 у розділі «Дизайн і архітектура»; відносні посилання перевірено скриптом на наявність файлів.
 
 Для X7 перелік додаткових демо-акаунтів (`demo-pass-1`) та інструкцію зі скидання демо-даних (`scripts/reset_demo_data.py --yes`) додано за допомогою ШІ та звірено з `src/api/seed.py` і `scripts/reset_demo_data.py`. Повний прогін S5-fix від 08.12.2026 показав 539 passed, 1 skipped, 0 xfailed, 97% (96.77%) покриття, 1766 інструкцій, 57 не покрито.
 
