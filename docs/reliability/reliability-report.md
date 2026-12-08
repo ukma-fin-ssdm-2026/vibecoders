@@ -528,6 +528,7 @@ $$delay = rng.uniform(0.0, \min(max\_delay, base\_delay \cdot 2^{attempt}))$$
 
 - Налаштування: `gh api repos/ukma-fin-ssdm-2026/vibecoders/branches/main/protection/required_status_checks --jq '.contexts'` повертає `reliability-tests` серед обов'язкових перевірок.
 - Прогін, де крок пройшов у `main`: [GitHub Actions run 43039990841](https://github.com/ukma-fin-ssdm-2026/vibecoders/actions/runs/43039990841).
+- Звіт і реалізацію Лаб 9 додано у злитому PR [#209](https://github.com/ukma-fin-ssdm-2026/vibecoders/pull/209).
 
 ## Використання ШІ
 
