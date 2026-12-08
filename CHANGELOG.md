@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
 ### Changed
 
 - Додано примітки про походження коду веб-інтерфейсу (Antigravity/Gemini) та його верифікацію у файлах `src/api/web/`, тестах (`test_web.py`, `test_web_app_js.py`, `node_harness.py`), `README.md` і `docs/testing/usability-test.md`.
@@ -14,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Задокументовано ручне тестування зручності USAB-001 на трьох учасниках; результати та обмеження вибірки наведено в `docs/testing/usability-test.md` (U5).
+- Оновлено README та `docs/code-quality/progress.md` з описом десяти сторінок вебінтерфейсу й результатів тестування зручності (U7).
 - Розширені демо-дані в `src/api/seed.py` (кімнати `room_4`–`room_5`, 12 користувачів із паролем `demo-pass-1`, 8 ігор, блокування `room_3` і 2 сповіщення для `player@club.test`) та скрипт скидання БД `scripts/reset_demo_data.py` (працює з поточним `DATABASE_URL`, очищає таблиці у порядку FK без `alembic_version`, вимагає `--yes` і друкує кількість рядків; тести в `test_reset_demo_data.py`).
 - Завантаження й видалення аватара в інтерфейсі (X5, FR-012): на `profile.html` вибір PNG/JPEG/WebP до 1 МБ, попередній перегляд через `URL.createObjectURL`, кнопки «Завантажити» і «Видалити»; `App.api` приймає `FormData` без `Content-Type: application/json` та `{blob: true}`, зображення отримується через `fetch` із Bearer; помилки 413, 415 і 403 показує `App.showError`. Тести: `test_web_app_js.py`, `test_web.py`.
 - Підтримка MySQL (X2): `DATABASE_URL=mysql+pymysql://...`, явні довжини `String` у моделях і baseline-міграції, драйвер PyMySQL, `charset=utf8mb4` і перевірка з'єднань у `db.py`, повтори на помилках MySQL 1213/1205 у `resilience.py`, іменований замок кімнати `GET_LOCK` (`store.room_booking_lock`), бінарне порівняння id і токенів на MySQL під час зміни розкладу, `docker-compose.yml` з `mysql:8.0`, `TEST_DATABASE_URL` для тестів на іншій СУБД, ADR-006 і опис job для CI (`docs/ci-cd/mysql-ci-job.md`). SQLite лишається значенням за замовчуванням.
@@ -52,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Тести опису помилок, 401-редиректу, оптимістичного лічильника місць та обмеження списку гравців за ролями (`test_web.py`).
 - Тести розмітки, прав доступу, валідації та оновлення календаря для редагування гри в інтерфейсі (FR-002) у `test_web.py`.
 - Reliability tests for R-08, R-09, R-12, R-13, R-14 and R-15: `test_reliability_sync_handlers.py`, `test_reliability_login_lockout.py`, `test_reliability_frontend.py`, `test_reliability_game_queries.py`, `test_reliability_cache.py`.
+- Reliability-тести D7 підтверджують відкат блокування кімнати й скасування гри при збоях під час запису сповіщень або `commit`, а також успішне повторення блокування після усунення помилки запису (`test_reliability_atomic_cancellation.py`).
 
 ## [0.1.1] - 2026-11-05
 
@@ -72,9 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Mark the project state before the Lab 8 refactoring.
 
+[Unreleased]: https://github.com/ukma-fin-ssdm-2026/vibecoders/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ukma-fin-ssdm-2026/vibecoders/compare/v0.1.1...v1.0.0
 [0.1.1]: https://github.com/ukma-fin-ssdm-2026/vibecoders/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ukma-fin-ssdm-2026/vibecoders/tree/v0.1.0
 
 ## Використання ШІ
 
-Запис у `[Unreleased] → Added` про розширені демо-дані та `scripts/reset_demo_data.py` сформовано за допомогою ШІ та звірено з `src/api/seed.py`, `scripts/reset_demo_data.py` і `src/api/tests/test_reset_demo_data.py` (повний прогін `pytest`: 539 passed, 1 skipped). Увесь код веб-інтерфейсу (`src/api/web/`) написано ШІ-агентом Antigravity (Gemini); його верифіковано автоматичними тестами (`test_web.py`, `test_web_app_js.py`, `test_reliability_frontend.py`) і переглядом у pull request. Роботу сторінок у браузері команда перевіряла вручну.
+Запис у `[1.0.0] → Added` про розширені демо-дані та `scripts/reset_demo_data.py` сформовано за допомогою ШІ та звірено з `src/api/seed.py`, `scripts/reset_demo_data.py` і `src/api/tests/test_reset_demo_data.py` (повний прогін `pytest`: 539 passed, 1 skipped). Увесь код веб-інтерфейсу (`src/api/web/`) написано ШІ-агентом Antigravity (Gemini); його верифіковано автоматичними тестами (`test_web.py`, `test_web_app_js.py`, `test_reliability_frontend.py`) і переглядом у pull request. Роботу сторінок у браузері команда перевіряла вручну.
